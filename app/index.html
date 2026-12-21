@@ -42,6 +42,7 @@ canvas{display:block}
 #tag::after{content:"";position:absolute;bottom:-7px;left:50%;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#101418ee}
 #toast{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);z-index:5;max-width:calc(100% - 32px);background:#101418ee;border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px;box-shadow:0 8px 24px #0008}
 .ver{margin-top:16px}
+.news{margin-top:4px;color:var(--ink)}
 #fade{position:absolute;inset:0;background:#0b0d0f;opacity:0;pointer-events:none;transition:opacity .22s;z-index:4}
 aside{background:var(--panel);border-inline-start:1px solid var(--line);overflow-y:auto;padding:18px}
 .tabs{display:flex;gap:6px;margin-bottom:14px}
@@ -195,7 +196,7 @@ function overviewHTML(){
    <div class="k"><span class="lbl">المستخدمين النهارده</span><b>${t.daily[13]}</b></div>
    <div class="k"><span class="lbl">كل اللي نزّلوا</span><b>${t.users}</b></div>
    <div class="k"><span class="lbl">في البريد</span><b>${mail().length}</b></div></div>
-  ${listHTML('sel')}${note()}${window.CEO_APP?`<p class="lbl ver">نسخة ${esc(CEO_APP.ui)} · البرنامج بيتحدّث لوحده من GitHub</p>`:''}`;
+  ${listHTML('sel')}${note()}${window.CEO_APP?`<p class="lbl ver">نسخة ${esc(CEO_APP.ui)} · البرنامج بيتحدّث لوحده من GitHub</p>${CEO_APP.news&&CEO_APP.news.notes?`<p class="lbl news">الجديد: ${esc(CEO_APP.news.notes)}</p>`:''}`:''}`;
 }
 function cardHTML(id){
   const hq=id==='hq',p=hq?null:byId[id],shop=p&&p.k==='shop',on=!hq&&live(id);

@@ -8,7 +8,7 @@ report   prints the Windows self-test result and fails the build when it did not
 Versions are automatic: a part (the page in app/, or the program in shell/) gets a new number only
 when its files changed since the last published build, so nobody has to remember to bump anything.
 """
-import argparse, datetime, hashlib, json, os, sys, time, urllib.request, zipfile
+import argparse, datetime, hashlib, json, os, subprocess, sys, time, urllib.request, zipfile
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -65,6 +65,13 @@ def patch(v):
         return 0
 
 
+def head_subject():
+    try:
+        return subprocess.run(["git", "log", "-1", "--format=%s"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    except Exception:
+        return ""
+
+
 def fetch_feed(tag):
     url = base(tag) + "latest.json?t=%d" % time.time()
     try:
@@ -116,7 +123,11 @@ def prepare(a):
     sh_v = p_sh["version"] if p_sh.get("hash") == sh and p_sh.get("version") else nxt
     make_zip(os.path.join(SHELL, "Resources", "ui.zip"), ui_v, min_shell)
     os.makedirs(a.out, exist_ok=True)
-    state = {"ui_version": ui_v, "ui_hash": uh, "shell_version": sh_v, "shell_hash": sh, "min_shell": min_shell}
+    # what's new = the commit message of the change that made the new number
+    subj = head_subject()
+    ui_n = p_ui.get("notes", "") if ui_v == p_ui.get("version") else subj
+    sh_n = p_sh.get("notes", "") if sh_v == p_sh.get("version") else subj
+    state = {"ui_version": ui_v, "ui_hash": uh, "ui_notes": ui_n, "shell_version": sh_v, "shell_hash": sh, "shell_notes": sh_n, "min_shell": min_shell}
     with open(os.path.join(a.out, "state.json"), "w", encoding="utf-8") as f:
         json.dump(state, f, indent=1)
     out(ui_version=ui_v, shell_version=sh_v, ui_changed=str(ui_v != p_ui.get("version")).lower(),
@@ -127,13 +138,13 @@ def feed(a):
     with open(a.state, encoding="utf-8") as f:
         st = json.load(f)
     b = base(a.tag)
-    ui = {"version": st["ui_version"], "url": b + "ui.zip", "sha256": sha256(a.zip), "hash": st["ui_hash"]}
+    ui = {"version": st["ui_version"], "url": b + "ui.zip", "sha256": sha256(a.zip), "hash": st["ui_hash"], "notes": st.get("ui_notes", "")}
     if st.get("min_shell"):
         ui["minShell"] = st["min_shell"]
     d = {
         "name": "مكتب المدير التنفيذي",
         "ui": ui,
-        "shell": {"version": st["shell_version"], "url": b + "CEOOffice.exe", "sha256": sha256(a.exe), "hash": st["shell_hash"]},
+        "shell": {"version": st["shell_version"], "url": b + "CEOOffice.exe", "sha256": sha256(a.exe), "hash": st["shell_hash"], "notes": st.get("shell_notes", "")},
         "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "commit": os.environ.get("GITHUB_SHA", ""),
     }

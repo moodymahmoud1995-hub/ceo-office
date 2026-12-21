@@ -15,7 +15,7 @@ namespace CEOOffice
         public sealed class Result
         {
             public bool UiUpdated, ShellStaged;
-            public string Ui, Shell, Error;
+            public string Ui, Shell, UiNotes, ShellNotes, Error;
         }
 
         /// <param name="testExe">update test only: always download the program, and write it here instead of replacing this one.</param>
@@ -29,6 +29,8 @@ namespace CEOOffice
                 Dictionary<string, object> ui = Json.Obj(d, "ui"), sh = Json.Obj(d, "shell");
                 r.Ui = Json.Str(ui, "version");
                 r.Shell = Json.Str(sh, "version");
+                r.UiNotes = Json.Str(ui, "notes");
+                r.ShellNotes = Json.Str(sh, "notes");
                 string minShell = Json.Str(ui, "minShell");
                 bool shellOk = string.IsNullOrEmpty(minShell) || Ver.Cmp(App.Version, minShell) >= 0;
                 if (ui != null && shellOk && Ver.Cmp(r.Ui, Ui.CurrentVersion) > 0)
@@ -38,9 +40,12 @@ namespace CEOOffice
                     if (inside != r.Ui) throw new InvalidDataException("page bundle says " + inside + ", feed says " + r.Ui);
                     Ui.Install(zip, r.Ui);
                     Ui.SetCurrent(r.Ui);
+                    News.Save(r.Ui, r.UiNotes);
                     r.UiUpdated = true;
                     Log.Info("page updated to " + r.Ui);
                 }
+                else if (ui != null && r.Ui == Ui.CurrentVersion && News.ForPage(r.Ui) == "null")
+                    News.Save(r.Ui, r.UiNotes); // the page came from an older program or from the exe: still say what's in it
                 if (sh != null && (testExe != null || Ver.Cmp(r.Shell, App.Version) > 0))
                 {
                     byte[] exe = Download(Json.Str(sh, "url"), Json.Str(sh, "sha256"));
@@ -56,6 +61,34 @@ namespace CEOOffice
                 Log.Error("update check", ex);
             }
             return r;
+        }
+
+        /// <summary>What changed in the page now in use, so the office can say it (window.CEO_APP.news).</summary>
+        public static class News
+        {
+            static string FilePath { get { return Path.Combine(Paths.Root, "whatsnew.json"); } }
+
+            public static void Save(string ui, string notes)
+            {
+                try
+                {
+                    var d = new Dictionary<string, object> { { "ui", ui }, { "notes", notes ?? "" }, { "at", DateTime.Now.ToString("yyyy-MM-dd HH:mm") } };
+                    File.WriteAllText(FilePath, new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(d), new System.Text.UTF8Encoding(false));
+                }
+                catch (Exception ex) { Log.Error("whatsnew", ex); }
+            }
+
+            /// <summary>JSON for the page, or "null" when the saved notes belong to another page version.</summary>
+            public static string ForPage(string ui)
+            {
+                try
+                {
+                    if (!File.Exists(FilePath)) return "null";
+                    string s = File.ReadAllText(FilePath);
+                    return Json.Str(Json.Obj(s), "ui") == ui ? s : "null";
+                }
+                catch { return "null"; }
+            }
         }
 
         static byte[] Download(string url, string sha)

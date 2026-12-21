@@ -115,7 +115,7 @@ namespace CEOOffice
                 cw.Navigate(Home);
                 if (Program.SelfTest == null)
                 {
-                    updTimer.Interval = 3 * 60 * 60 * 1000;
+                    updTimer.Interval = 60 * 60 * 1000;
                     updTimer.Tick += async (s, e) => await CheckUpdates();
                     updTimer.Start();
                     var first = CheckUpdates();
@@ -142,7 +142,7 @@ namespace CEOOffice
         {
             CoreWebView2 cw = web.CoreWebView2;
             if (injectId != null) cw.RemoveScriptToExecuteOnDocumentCreated(injectId);
-            injectId = await cw.AddScriptToExecuteOnDocumentCreatedAsync("window.CEO_APP={shell:" + Json.Quote(App.Version) + ",ui:" + Json.Quote(Ui.CurrentVersion) + "};");
+            injectId = await cw.AddScriptToExecuteOnDocumentCreatedAsync("window.CEO_APP={shell:" + Json.Quote(App.Version) + ",ui:" + Json.Quote(Ui.CurrentVersion) + ",news:" + Updater.News.ForPage(Ui.CurrentVersion) + "};");
         }
 
         void Map()
@@ -178,14 +178,14 @@ namespace CEOOffice
                 Updater.Result r = await Task.Run(() => Updater.Check(Updater.Feed));
                 if (r.UiUpdated)
                 {
-                    pendingToast = "اتحد\u0651ث المكتب للنسخة " + r.Ui;
+                    pendingToast = "اتحد\u0651ث المكتب للنسخة " + r.Ui + (string.IsNullOrEmpty(r.UiNotes) ? "" : ": " + r.UiNotes);
                     await Inject();
                     Map();
                     web.CoreWebView2.Navigate(Home);
                 }
                 if (r.ShellStaged)
                 {
-                    string m = "نزلت نسخة جديدة من البرنامج نفسه (" + r.Shell + ")، وهتشتغل أول ما تقفل المكتب وتفتحه تاني";
+                    string m = "نزلت نسخة جديدة من البرنامج نفسه (" + r.Shell + ")" + (string.IsNullOrEmpty(r.ShellNotes) || r.ShellNotes == r.UiNotes ? "" : ": " + r.ShellNotes) + "، وهتشتغل أول ما تقفل المكتب وتفتحه تاني";
                     if (r.UiUpdated) pendingToast += ". " + m;
                     else await Script("window.ceoToast&&ceoToast(" + Json.Quote(m) + ")");
                 }
