@@ -1,0 +1,146 @@
+# Builds مكتب المدير التنفيذي on Windows, tries it for real, and only then publishes the update
+# that the program on the PC picks up by itself (release "ceo-latest", file latest.json).
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versions and page bundle
+        id: v
+        run: python tools/ci.py prepare --out build
+
+      - name: Build the program
+        run: |
+          $v = '${{ steps.v.outputs.shell_version }}'
+          dotnet build shell/CEOOffice.csproj -c Release -o build/bin "-p:Version=$v" "-p:AssemblyVersion=$v.0" "-p:FileVersion=$v.0"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # the PC gets the exe alone, so every test below runs it alone too
+          New-Item -ItemType Directory -Force build/solo, build/shots | Out-Null
+          Copy-Item build/bin/CEOOffice.exe build/solo/CEOOffice.exe
+          (Get-Item build/solo/CEOOffice.exe).VersionInfo | Format-List FileVersion, ProductName
+          "size: " + (Get-Item build/solo/CEOOffice.exe).Length
+
+      - name: WebView2 runtime
+        run: |
+          $keys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          function Pv { $keys | Where-Object { Test-Path $_ } | ForEach-Object { (Get-ItemProperty $_).pv } | Where-Object { $_ } | Select-Object -First 1 }
+          if (-not (Pv)) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\wv2.exe"
+            Start-Process "$env:RUNNER_TEMP\wv2.exe" -ArgumentList '/silent', '/install' -Wait
+          }
+          "WebView2 runtime: $(Pv)"
+
+      - name: Self-test (open the city, enter a building, come out)
+        run: |
+          # WaitForExit, not -Wait: -Wait also waits for every process the program started
+          $p = Start-Process build/solo/CEOOffice.exe -ArgumentList '--selftest', "$PWD\build\shots" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); 'self-test hung' }
+          python tools/ci.py report build/shots $p.ExitCode
+
+      - name: Real start from the desktop (installs itself, icon replaces the file, office opens)
+        run: |
+          $desk = [Environment]::GetFolderPath('DesktopDirectory')
+          $name = 'مكتب المدير التنفيذي'
+          $copy = Join-Path $desk "$name.exe"
+          Copy-Item build/solo/CEOOffice.exe -Destination $copy
+          $p = Start-Process -FilePath $copy -PassThru
+          $null = $p.Handle
+          $null = $p.WaitForExit(60000)
+          $log = Join-Path $env:LOCALAPPDATA 'CEOOffice\logs\ceo.log'
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep 1
+            $ok = (Test-Path $log) -and (Select-String -Path $log -Pattern 'loaded: ok' -Quiet) -and -not (Test-Path -LiteralPath $copy)
+          }
+          Start-Sleep 5
+          $running = Get-Process CEOOffice -ErrorAction SilentlyContinue
+          $installed = Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\CEOOffice\CEOOffice.exe')
+          $icon = Test-Path -LiteralPath (Join-Path $desk "$name.lnk")
+          $menu = Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk")
+          if (Test-Path $log) { Get-Content $log; Copy-Item $log build/shots/real-start.log }
+          "first exit: $($p.ExitCode) | installed: $installed | desktop icon: $icon | start menu: $menu | desktop file removed: $(-not (Test-Path -LiteralPath $copy)) | office open: $([bool]$running) | page loaded: $ok"
+          $running | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not ($installed -and $icon -and $menu -and $running -and $ok)) { exit 1 }
+
+      - name: Publish to the trial release (ceo-next)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gh release view ceo-next *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create ceo-next --prerelease --target '${{ github.sha }}' --title 'تجربة قبل النشر' --notes 'كل بناء بيتنشر هنا الأول ويتجرّب، ولو نجح يتنقل لـ ceo-latest.' }
+          python tools/ci.py feed --exe build/solo/CEOOffice.exe --zip shell/Resources/ui.zip --state build/state.json --tag ceo-next --out build/next/latest.json
+          gh release upload ceo-next build/solo/CEOOffice.exe shell/Resources/ui.zip --clobber
+          gh release upload ceo-next build/next/latest.json --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Update test on the trial release (download it the way the PC does)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          $p = Start-Process build/solo/CEOOffice.exe -ArgumentList '--updatetest', 'https://github.com/${{ github.repository }}/releases/download/ceo-next/latest.json' -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          Get-Content "$env:TEMP\ceo-updatetest.txt"
+          Copy-Item "$env:TEMP\ceo-updatetest.txt" build/shots/updatetest-next.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Publish the update (ceo-latest, the PC reads this one)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gh release view ceo-latest *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create ceo-latest --latest --target '${{ github.sha }}' --title 'مكتب المدير التنفيذي' --notes 'آخر نسخة. البرنامج اللي على الكمبيوتر بيقرا latest.json من هنا ويحدّث نفسه لوحده. للتحميل: CEOOffice.exe' }
+          python tools/ci.py feed --exe build/solo/CEOOffice.exe --zip shell/Resources/ui.zip --state build/state.json --tag ceo-latest --out build/latest/latest.json
+          gh release upload ceo-latest build/solo/CEOOffice.exe shell/Resources/ui.zip --clobber
+          gh release upload ceo-latest build/latest/latest.json --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git push -f origin '${{ github.sha }}:refs/tags/ceo-latest'
+          Copy-Item build/latest/latest.json build/shots/latest.json
+
+      - name: Update test on the published release
+        if: github.ref == 'refs/heads/main'
+        run: |
+          $p = Start-Process build/solo/CEOOffice.exe -ArgumentList '--updatetest' -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          Get-Content "$env:TEMP\ceo-updatetest.txt"
+          Copy-Item "$env:TEMP\ceo-updatetest.txt" build/shots/updatetest-latest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Keep the results (branch ci-results)
+        if: always()
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'ci-results'
+          New-Item -ItemType Directory -Force $d | Out-Null
+          if (Test-Path build/shots) { Copy-Item build/shots/* $d -Recurse -Force }
+          "run ${{ github.run_number }} · commit ${{ github.sha }} · page ${{ steps.v.outputs.ui_version }} · program ${{ steps.v.outputs.shell_version }} · ${{ job.status }}" | Set-Content (Join-Path $d 'run.txt')
+          Set-Location $d
+          git init -q -b ci-results
+          git config user.name 'ceo-office-ci'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m 'results of run ${{ github.run_number }}'
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" ci-results

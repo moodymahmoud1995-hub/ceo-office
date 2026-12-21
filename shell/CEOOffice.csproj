@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- مكتب المدير التنفيذي: a small Windows window around the office page (app/), that updates itself from this repo's releases. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>CEOOffice</AssemblyName>
+    <RootNamespace>CEOOffice</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>مكتب المدير التنفيذي</Product>
+    <AssemblyTitle>مكتب المدير التنفيذي</AssemblyTitle>
+    <Company>moodymahmoud1995-hub</Company>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="Microsoft.CSharp" />
+    <EmbeddedResource Include="Resources\ui.zip" LogicalName="ui.zip" />
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+  </ItemGroup>
+
+  <!-- On GitHub (Windows) the real WebView2 SDK comes from NuGet; a local check can point Stub at stand-in dlls. -->
+  <ItemGroup Condition="'$(Stub)' == ''">
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Stub)' != ''">
+    <Reference Include="Microsoft.Web.WebView2.Core"><HintPath>$(Stub)\Microsoft.Web.WebView2.Core.dll</HintPath></Reference>
+    <Reference Include="Microsoft.Web.WebView2.WinForms"><HintPath>$(Stub)\Microsoft.Web.WebView2.WinForms.dll</HintPath></Reference>
+  </ItemGroup>
+
+  <!-- The WebView2 dlls ride inside the exe, so the program is one file; they are unpacked to %LOCALAPPDATA%\CEOOffice\bin on start. -->
+  <Target Name="EmbedWebView2" BeforeTargets="PrepareForBuild" Condition="'$(Stub)' == ''">
+    <ItemGroup>
+      <WV2Core Include="$(PkgMicrosoft_Web_WebView2)\lib\net4*\Microsoft.Web.WebView2.Core.dll" />
+      <WV2Forms Include="$(PkgMicrosoft_Web_WebView2)\lib\net4*\Microsoft.Web.WebView2.WinForms.dll" />
+      <WV2Loader Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" />
+    </ItemGroup>
+    <Error Condition="'@(WV2Core->Count())' != '1' Or '@(WV2Forms->Count())' != '1' Or '@(WV2Loader->Count())' != '1'" Text="WebView2 SDK files not found under $(PkgMicrosoft_Web_WebView2)" />
+    <ItemGroup>
+      <EmbeddedResource Include="@(WV2Core)" LogicalName="dep.Microsoft.Web.WebView2.Core.dll" />
+      <EmbeddedResource Include="@(WV2Forms)" LogicalName="dep.Microsoft.Web.WebView2.WinForms.dll" />
+      <EmbeddedResource Include="@(WV2Loader)" LogicalName="dep.WebView2Loader.dll" />
+    </ItemGroup>
+  </Target>
+</Project>
