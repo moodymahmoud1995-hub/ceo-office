@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>مكتب المدير التنفيذي</title>
-<meta name="claude:search" content="مدينة تلاتية الأبعاد لشركة برامج: مبنى للمقر في النص ومبنى لكل برنامج، متقسّمين أحياء. تدوس على أي مبنى يطلعلك «دخول»، ومن جوه تلاقي داشبورد المستخدمين ومدة الاستخدام والتفعيلات وصندوق بريد الشكاوي والاقتراحات وزرار «خروج». شبه لعبة بناء مدن أو غرفة قيادة لشركة قابضة.">
+<meta name="claude:search" content="مدينة تلاتية الأبعاد عايشة لشركة برامج: المقر في النص ومبنى لكل برنامج في صفوف منتظمة على شوارع مستقيمة، فيها عربيات ماشية وناس على الرصيف وأعمدة نور. ناس بتخرج من المباني شايلة ورق، تقف في طابور قدام مكتب المدير وتعرض أفكار للإلهام، وجوّه المكتب حد بيعرض الأفكار على لوحة. تدوس على أي مبنى يطلعلك «دخول»، ومن جوه داشبورد المستخدمين وصندوق بريد الشكاوي وزرار «خروج». شبه لعبة بناء مدن أو غرفة قيادة لشركة قابضة.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 @font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/plex-arabic-400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
@@ -42,6 +42,13 @@ canvas{display:block}
 #tag::after{content:"";position:absolute;bottom:-7px;left:50%;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#101418ee}
 #toast{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);z-index:5;max-width:calc(100% - 32px);background:#101418ee;border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px;box-shadow:0 8px 24px #0008}
 .ver{margin-top:16px}
+.spark{position:absolute;left:0;top:0;z-index:3;max-width:230px;min-height:44px;display:flex;flex-direction:column;gap:2px;padding:8px 12px;text-align:start;background:#101418e8;border:1px solid #6b5520;border-radius:12px;color:var(--ink);font:inherit;cursor:pointer;box-shadow:0 8px 24px #0008}
+.spark b{font-size:12px;font-weight:600;color:#ffd36b}
+.spark span{font-size:13px;line-height:1.45}
+.ideas{list-style:none;margin:0;padding:0}
+.ideas li{position:relative;margin-bottom:6px;padding:8px 12px;padding-inline-start:28px;background:#171b1f;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.5}
+.ideas li::before{content:"";position:absolute;inset-inline-start:11px;top:15px;width:8px;height:8px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ffd36b}
+.ideas li.now{border-color:#ffd36b}
 .news{margin-top:4px;color:var(--ink)}
 #fade{position:absolute;inset:0;background:#0b0d0f;opacity:0;pointer-events:none;transition:opacity .22s;z-index:4}
 aside{background:var(--panel);border-inline-start:1px solid var(--line);overflow-y:auto;padding:18px}
@@ -94,7 +101,8 @@ p{margin:6px 0}
       <button id="demo" aria-pressed="false">اعرض مثال</button>
     </div>
     <div id="tag" hidden><b id="tag-n"></b><span id="tag-s"></span><button id="tag-in">دخول</button></div>
-    <div id="hint">اسحب عشان تلف في المدينة · دوس على أي مبنى وبعدين «دخول»</div>
+    <button class="spark" hidden><b></b><span></span></button>
+    <div id="hint">اسحب عشان تلف في المدينة · دوس على أي مبنى وبعدين «دخول» · دوس على الفكرة اللي بتتعرض قدام مكتب المدير</div>
     <div id="toast" role="status" hidden></div>
     <div id="fade"></div>
   </div>
@@ -105,12 +113,15 @@ p{margin:6px 0}
 {
 // ---------- data ----------
 const DIST=[
-  {id:'trade',n:'وادي التداول',c:[0,-13.4],cols:4},
-  {id:'forts',n:'حصون الجهاز',c:[13.4,0.4],cols:2},
-  {id:'port',n:'ميناء الاتصال',c:[-13.4,0.4],cols:2},
-  {id:'money',n:'واحة الفلوس',c:[-9.6,12.4],cols:3},
-  {id:'home',n:'البيت',c:[9.2,12.4],cols:2}
+  {id:'trade',n:'وادي التداول'},
+  {id:'forts',n:'حصون الجهاز'},
+  {id:'port',n:'ميناء الاتصال'},
+  {id:'money',n:'واحة الفلوس'},
+  {id:'home',n:'البيت'}
 ];
+// the city plan: 3 rows of 7 equal lots, read from the right. The HQ heads the middle column at the back,
+// so nothing hides behind it, and the low building in front of it leaves its door and the queue in sight.
+const ROWS=[['port','hq','money'],['trade'],['forts','home']];
 const KIND={pc:'برنامج كمبيوتر',android:'تطبيق أندرويد',both:'كمبيوتر وأندرويد',mt:'أداة ميتاتريدر',shop:'موقع التحميل'};
 const P=[
   {id:'maknasa',n:'مكنسة',k:'pc',d:'forts',hue:205,s:'بينضّف الهارد من الملفات القديمة والكبيرة والمكررة وبواقي البرامج.'},
@@ -121,9 +132,9 @@ const P=[
   {id:'bawsala',n:'بوصلة',k:'both',d:'trade',hue:8,s:'بيقيس مزاج السوق شراء ولا بيع، وينبّهك على انعكاس الترند.'},
   {id:'marsad',n:'مرصد',k:'pc',d:'trade',hue:205,s:'بيتابع حسابات ميتاتريدر في شاشة واحدة: الصفقات المفتوحة والإجمالي.'},
   {id:'mujamma',n:'مُجمّع',k:'pc',d:'trade',hue:32,s:'بيجمع حسابات ميتاتريدر في واجهة واحدة، الإجمالي فوق وكارت لكل حساب.'},
+  {id:'mizan',n:'ميزان',k:'mt',d:'trade',hue:48,s:'مؤشر ميتاتريدر بيوريك لوتات الشراء والبيع ومتوسط التكلفة بينهم.'},
   {id:'mokhtabar',n:'مختبر',k:'pc',d:'trade',hue:95,s:'بتكتب استراتيجيتك بالكلام العادي، وهو يختبرها على صفقاتك وأسعار السوق.'},
   {id:'agents',n:'مكتب الإيجنتس',k:'pc',d:'trade',hue:262,s:'مكتب فيه 7 موظفين ذكاء اصطناعي بيذاكروا التداول ويتداولوا تجريبي.'},
-  {id:'mizan',n:'ميزان',k:'mt',d:'trade',hue:48,s:'مؤشر ميتاتريدر بيوريك لوتات الشراء والبيع ومتوسط التكلفة بينهم.'},
   {id:'copier',n:'نسخ الصفقات',k:'mt',d:'trade',hue:320,s:'بوت ميتاتريدر بينسخ الصفقات بين حسابين، الفتح والقفل.'},
   {id:'wasla',n:'وصلة',k:'both',d:'port',hue:320,s:'الموبايل بيتحكم في الكمبيوتر من غير حد وقت، زي AnyDesk.'},
   {id:'safeer',n:'سفير',k:'android',d:'port',hue:172,s:'لما تكون مشغول، بيرد بدالك على رسايل واتساب والمكالمات الفايتة.'},
@@ -148,6 +159,30 @@ const DEMO_MAIL=[
   {app:'mujaddid',type:'idea',t:'يحدّث البرامج وأنا نايم ويقولي الصبح',votes:9,st:'اتسجل'}
 ];
 const TYPES={bug:['bug','عطل'],idea:['idea','طلب ميزة'],cmp:['cmp','شكوى']};
+// ideas to get inspired by: suggestions, not users' messages
+const IDEAS={
+  hq:['فيديو تيك توك قصير لكل برنامج كل أسبوع','جروب تليجرام واحد لكل البرامج بدل جروب لكل برنامج','شهر ببلاش زيادة للي يكتب رأيه في البرنامج','باقة: كل البرامج بسعر برنامجين','سؤال واحد جوّه كل برنامج: نحسّن إيه الأول؟'],
+  maknasa:['ينضّف لوحده كل أسبوع وإنت نايم، ويقولك وفّر كام جيجا','أكبر 10 ملفات على الجهاز بدوسة واحدة','يحذّرك قبل ما الهارد يتملي بأسبوع'],
+  rashiq:['زرار «وضع الألعاب» يقفل كل اللي مش لازم قبل اللعب','يتعلّم إمتى بتشتغل وينضّف الرام قبلها','رسم صغير يوريك الجهاز كان تقيل إمتى النهارده'],
+  mujaddid:['يحدّث البرامج وإنت نايم ويقولك الصبح إيه اللي اتغير','سطر واحد يقولك التحديث ده يستاهل ولا لأ','نسخة احتياطية قبل أي تحديث، ولو بوّظ حاجة ترجع بدوسة'],
+  kaen:['الكائن يكبر كل ما تنضّف الجهاز، ويزعل لو أهملته','تقارن كائنك بكائنات صحابك: مين جهازه أصح','إشعار لطيف: «أنا سخنت، ريّحني شوية»'],
+  masna3:['تقول الفكرة بصوتك بالليل وتلاقي أول نسخة الصبح','قايمة بالأفكار اللي اتبنت واللي مستنية دورها','تختار شكل البرنامج من 3 تصميمات قبل ما يتبني'],
+  bawsala:['تنبيه على الموبايل أول ما مزاج السوق يقلب','ملخص الصبح: السوق كان مزاجه إيه إمبارح وليه','يوريك تنبيهاته صدقت قد إيه الشهر اللي فات'],
+  marsad:['تنبيه لو حساب نزل أكتر من نسبة إنت تحددها','تقرير آخر الأسبوع لكل حساب في صفحة واحدة','نسخة موبايل تتابع بيها وإنت برا البيت'],
+  mujamma:['رسم واحد لإجمالي كل الحسابات على مدار الشهر','قفل كل الصفقات المفتوحة في كل الحسابات بدوسة','مقارنة: أنهي حساب ماشي أحسن الشهر ده'],
+  mokhtabar:['تقول الاستراتيجية بصوتك بدل ما تكتبها','يقارن استراتيجيتين جنب بعض على نفس الفترة','يقولك أسوأ يوم كانت الاستراتيجية دي هتعدّيه'],
+  agents:['اجتماع الصبح: كل موظف يقولك شايف السوق إزاي','ترتيب الموظفين على حسب مين كسب أكتر تجريبي','موظف جديد متخصص في الأخبار الاقتصادية'],
+  mizan:['خط متوسط التكلفة مرسوم على الشارت نفسه','تنبيه لما الفرق بين الشراء والبيع يعدّي حد إنت تحدده','يحسبلك اللوت اللي محتاجه عشان تتوازن'],
+  copier:['نسخ بنسبة: الحساب التاني ياخد نص اللوت','تقرير بالصفقات اللي اتنسخت واللي فشلت وليه','ينسخ لأكتر من حساب في نفس الوقت'],
+  wasla:['تبعت ملف من الموبايل للكمبيوتر وإنت متصل','وضع «اتفرّج بس» تشوف الشاشة من غير ما تتحكم','تصحّي الكمبيوتر من بعيد لو كان نايم'],
+  safeer:['ردود جاهزة على حسب إنت فين: شغل، سواقة، نوم','ملخص آخر اليوم بكل اللي رد عليهم بدالك','الأرقام المهمة تفضل ترن عادي مهما كنت مشغول'],
+  qaed:['تقوله «صباح الخير» يقرالك ملخص كل برامجك','يفتكر طلباتك ويفكّرك بيها في وقتها','الأوامر البسيطة تشتغل من غير نت'],
+  mahfazti:['صورة الإيصال تتحول لمصروف لوحدها','هدف التحويش عداد بيتملي قدامك','تقرير آخر الشهر: فلوسك راحت فين'],
+  murattabi:['كشف المرتب يتبعت واتساب لكل موظف لوحده','تنبيه لو حد اتأخر أكتر من 3 مرات في الشهر','الأوفر تايم يتحسب لوحده'],
+  mohla:['يقولك وفّرت كام من الحاجات اللي رجعت فيها','حد شهري للشراء من غير تفكير','تشارك القايمة مع حد يشجّعك تستنى'],
+  sallatna:['الحاجات اللي بتخلص كل شهر تتضاف للقايمة لوحدها','مقارنة أسعار بين محلين قريبين منك','إشعار للتاني أول ما تشتري حاجة من القايمة'],
+  baramej:['صفحة لكل برنامج فيها فيديو 30 ثانية','كود خصم للي يجيب صاحبه','عداد على الصفحة: نزّله كام واحد النهارده']
+};
 let demo=false;
 const ZERO={users:0,daily:Array(14).fill(0),minutes:0,trials:0,paid:0};
 const stat=id=>(demo&&DEMO[id])||ZERO;
@@ -158,7 +193,7 @@ function totals(){
   PROGS.forEach(p=>{const s=stat(p.id);t.users+=s.users;t.trials+=s.trials;t.paid+=s.paid;w+=s.minutes*s.users;s.daily.forEach((v,i)=>t.daily[i]+=v);});
   t.minutes=t.users?Math.round(w/t.users):0;return t;
 }
-const st={inside:null,sel:null,tab:'dash'};
+const st={inside:null,sel:null,tab:'dash',idea:null};
 
 // ---------- panel ----------
 const $=id=>document.getElementById(id);
@@ -190,13 +225,22 @@ const btn=(id,act)=>{
 const listHTML=act=>btn('hq',act)+DIST.map(d=>`<h3>${d.n}</h3>`+P.filter(p=>p.d===d.id).map(p=>btn(p.id,act)).join('')).join('');
 function overviewHTML(){
   const t=totals(),pub=PROGS.filter(p=>live(p.id)).length;
-  return `<h2>مدينة البرامج</h2><p class="lbl">مبنى لكل برنامج، والمقر في النص. دوس على أي مبنى، وبعدين «دخول».</p>
+  return `<h2>مدينة البرامج</h2><p class="lbl">مبنى لكل برنامج، والمقر في النص. دوس على أي مبنى، وبعدين «دخول». والناس اللي ماشية بورق رايحة مكتب المدير تعرض أفكار للإلهام، دوس على الفكرة وهي بتتعرض.</p>
   <div class="grid">
    <div class="k"><span class="lbl">اتنشر</span><b>${pub} من ${PROGS.length}</b></div>
    <div class="k"><span class="lbl">المستخدمين النهارده</span><b>${t.daily[13]}</b></div>
    <div class="k"><span class="lbl">كل اللي نزّلوا</span><b>${t.users}</b></div>
    <div class="k"><span class="lbl">في البريد</span><b>${mail().length}</b></div></div>
   ${listHTML('sel')}${note()}${window.CEO_APP?`<p class="lbl ver">نسخة ${esc(CEO_APP.ui)} · البرنامج بيتحدّث لوحده من GitHub</p>${CEO_APP.news&&CEO_APP.news.notes?`<p class="lbl news">الجديد: ${esc(CEO_APP.news.notes)}</p>`:''}`:''}`;
+}
+const SHOWN=[];   // ideas presented at the CEO's door, newest first
+const ideasUL=id=>`<ul class="ideas">${IDEAS[id].map(x=>`<li${st.idea&&st.idea.id===id&&st.idea.text===x?' class="now"':''}>${esc(x)}</li>`).join('')}</ul>`;
+const ideasHTML=id=>IDEAS[id]?`<h3>أفكار للإلهام</h3>${ideasUL(id)}`:'';
+function ideasTabHTML(id){
+  const tail='<p class="lbl">دي اقتراحات للإلهام، مش رسايل من مستخدمين.</p>';
+  if(id!=='hq')return ideasUL(id)+tail;
+  return (SHOWN.length?`<h3>اتعرضت على المدير</h3><ul class="ideas">${SHOWN.map(x=>`<li><b>${esc(nameOf(x.id))}:</b> ${esc(x.text)}</li>`).join('')}</ul>`
+    :'<div class="empty">الناس اللي ماشية في المدينة بورق بتعرض أفكارها قدام الباب. كل فكرة تتعرض هتتسجل هنا.</div>')+`<h3>أفكار للمقر</h3>${ideasUL('hq')}`+tail;
 }
 function cardHTML(id){
   const hq=id==='hq',p=hq?null:byId[id],shop=p&&p.k==='shop',on=!hq&&live(id);
@@ -205,14 +249,14 @@ function cardHTML(id){
   return `<div class="lbl">${esc(dist)} · ${hq?'المقر':KIND[p.k]}</div><h2>${esc(nameOf(id))}</h2><p>${esc(desc)}</p>
    ${hq?'':`<span class="pill${on?' on':''}">${shop?'لسه فاضي':(on?'منشور':'لسه متنشرش')}</span>`}
    ${shop?'':k4(s)}
-   <div class="acts"><button class="go" data-act="enter">دخول</button>${shop?`<a class="lnk" href="${esc(p.url)}" target="_blank" rel="noopener">افتح الموقع</a>`:''}<button class="back" data-act="back">كل المباني</button></div>${note()}`;
+   <div class="acts"><button class="go" data-act="enter">دخول</button>${shop?`<a class="lnk" href="${esc(p.url)}" target="_blank" rel="noopener">افتح الموقع</a>`:''}<button class="back" data-act="back">كل المباني</button></div>${ideasHTML(id)}${note()}`;
 }
 function insideHTML(){
   const id=st.inside,hq=id==='hq',shop=!hq&&byId[id].k==='shop';
   const ms=hq?mail():mail().filter(m=>m.app===id);
-  const tabs=hq?[['dash','الداشبورد'],['mail','البريد'],['apps','المباني']]:(shop?[['dash','الموقع']]:[['dash','الداشبورد'],['mail','البريد']]);
+  const tabs=hq?[['dash','الداشبورد'],['mail','البريد'],['ideas','الأفكار'],['apps','المباني']]:(shop?[['dash','الموقع'],['ideas','الأفكار']]:[['dash','الداشبورد'],['mail','البريد'],['ideas','الأفكار']]);
   if(!tabs.some(t=>t[0]===st.tab))st.tab='dash';
-  const body=st.tab==='mail'?mailHTML(ms,hq):(st.tab==='apps'?listHTML('goto'):dashHTML(hq?totals():stat(id),hq,shop)+(shop?`<div class="acts"><a class="lnk" href="${esc(byId[id].url)}" target="_blank" rel="noopener">افتح موقع التحميل</a></div>`:''));
+  const body=st.tab==='mail'?mailHTML(ms,hq):st.tab==='ideas'?ideasTabHTML(id):(st.tab==='apps'?listHTML('goto'):dashHTML(hq?totals():stat(id),hq,shop)+(shop?`<div class="acts"><a class="lnk" href="${esc(byId[id].url)}" target="_blank" rel="noopener">افتح موقع التحميل</a></div>`:''));
   return `<div class="head"><h2>${esc(nameOf(id))}</h2><button class="back" data-act="exit">خروج</button></div>
    <div class="tabs" role="tablist">${tabs.map(([t,l])=>`<button role="tab" data-act="tab" data-t="${t}" aria-selected="${st.tab===t}">${l}${t==='mail'&&ms.length?' · '+ms.length:''}</button>`).join('')}</div>
    <section>${body}</section>`;
@@ -224,7 +268,7 @@ function topBar(){
   $('out').hidden=!st.inside;
   $('place').textContent=st.inside?nameOf(st.inside):'مكتب المدير التنفيذي';
   $('status').textContent=st.inside?'«خروج» يرجّعك للمدينة':(demo?'مثال: كده هتبان المدينة وهي شغالة':(pub?pub+' برامج منشورة':'مستني أول برنامج يتنشر'));
-  $('hint').textContent=st.inside?'اسحب عشان تلف · دوس على الشاشة أو صندوق البريد · باب «خروج» جنب الشاشة':'اسحب عشان تلف في المدينة · دوس على أي مبنى وبعدين «دخول»';
+  $('hint').textContent=st.inside?'اسحب عشان تلف · دوس على الشاشة أو صندوق البريد أو لوحة الأفكار · باب «خروج» جنب الشاشة':'اسحب عشان تلف في المدينة · دوس على أي مبنى وبعدين «دخول» · دوس على الفكرة اللي بتتعرض قدام مكتب المدير';
 }
 $('side').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -286,27 +330,28 @@ const city=new THREE.Scene();
 city.background=new THREE.Color('#0f1215');city.fog=new THREE.Fog('#0f1215',52,105);
 city.add(new THREE.HemisphereLight('#cfd8e0','#14171a',.62));
 const sun=new THREE.DirectionalLight('#ffe9d0',.6);sun.position.set(-16,26,18);city.add(sun);
-add(city,new THREE.PlaneGeometry(140,140),std('#171c20'),0,0,0).rotation.x=-Math.PI/2;
-// plaza, ring and south avenue
-add(city,new THREE.CylinderGeometry(6.8,6.8,.06,64),std('#2a2f34'),0,.03,0);
-const ring=add(city,new THREE.RingGeometry(6.55,6.8,64),new THREE.MeshBasicMaterial({color:'#e8251a'}),0,.07,0);ring.rotation.x=-Math.PI/2;
-add(city,new THREE.BoxGeometry(3.2,.05,17),std('#22272b'),0,.03,15);
-for(let z=8.4;z<23;z+=1.6)add(city,new THREE.BoxGeometry(.14,.06,.7),new THREE.MeshBasicMaterial({color:'#5d666e'}),0,.05,z);
-add(city,new THREE.BoxGeometry(1.4,.07,9.6),std('#7a1e17'),0,.06,11.6);           // red carpet to the HQ
-[[0,-7.1,40,1.6],[0,6.9,40,1.6]].forEach(([x,z,w,d])=>add(city,new THREE.BoxGeometry(w,.04,d),std('#20252a'),x,.025,z));
-[[-7.1,0,1.6,26],[7.1,0,1.6,26]].forEach(([x,z,w,d])=>add(city,new THREE.BoxGeometry(w,.04,d),std('#20252a'),x,.025,z));
-function tree(x,z,s){s=s||1;add(city,new THREE.CylinderGeometry(.08*s,.11*s,.7*s,8),std('#4a3b2c'),x,.35*s,z);add(city,new THREE.ConeGeometry(.55*s,1.5*s,10),std('#2f5a3f'),x,1.35*s,z);}
-for(let z=8.6;z<22;z+=2.6){tree(-2.5,z);tree(2.5,z);}
-for(let a=0;a<12;a++){const r=7.9,an=a/12*Math.PI*2+.26;if(Math.abs(Math.sin(an))>.2||Math.cos(an)<0)tree(Math.sin(an)*r,Math.cos(an)*r,.85);}
+add(city,new THREE.PlaneGeometry(140,140),std('#14181b'),0,0,0).rotation.x=-Math.PI/2;
+// the grid: equal lots, a street in front of every row and between every two lots
+const NC=7,NR=ROWS.length,PX=5.6,PZ=7.2,SW=1.4,LW=PX-SW,LD=PZ-SW;
+const lotX=i=>((NC-1)/2-i)*PX;            // i counts from the right, like reading Arabic
+const lotZ=r=>(r-(NR-1)/2)*PZ;
+const CW=NC*PX,CD=NR*PZ;
+let HX=0,HZ=0;ROWS.forEach((row,r)=>{let i=0;row.forEach(d=>{if(d==='hq'){HX=lotX(i);HZ=lotZ(r);i++;}else i+=P.filter(p=>p.d===d).length;});});
+const road=std('#1d2226'),walk=std('#2a3036'),edge=new THREE.MeshBasicMaterial({color:'#3a424a'});
+for(let r=0;r<=NR;r++)add(city,new THREE.BoxGeometry(CW+SW,.04,SW),road,0,.025,lotZ(r)-PZ/2);
+for(let i=0;i<=NC;i++)add(city,new THREE.BoxGeometry(SW,.04,CD+SW),road,lotX(i)+PX/2,.025,0);
+const tGeo=[new THREE.CylinderGeometry(.07,.09,.6,8),new THREE.ConeGeometry(.42,1.2,10)],tMat=[std('#4a3b2c'),std('#2f5a3f')];
+function tree(x,z){add(city,tGeo[0],tMat[0],x,.3,z);add(city,tGeo[1],tMat[1],x,1.15,z);}
 
 const picks=[],B={};
-function winDraw(rnd,cols,rows,lit,warm){
-  return (g,w,h)=>{const r=seeded(rnd);g.fillStyle='#262c32';g.fillRect(0,0,w,h);const cw=w/cols,rh=h/rows;
-    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const on=r()<lit();g.fillStyle=on?(warm?'#ffd59a':'#a9c4dc'):'#12171b';g.fillRect(x*cw+cw*.22,y*rh+rh*.2,cw*.56,rh*.6);}};
+function lightUp(cells,seed,lit){const r=seeded(seed);for(let i=0;i<cells.length;i++)cells[i]=r()<lit?1:0;}
+function winDraw(cells,cols,rows,warm){
+  return (g,w,h)=>{g.fillStyle='#262c32';g.fillRect(0,0,w,h);const cw=w/cols,rh=h/rows;
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){g.fillStyle=cells[y*cols+x]?(warm?'#ffd59a':'#a9c4dc'):'#12171b';g.fillRect(x*cw+cw*.22,y*rh+rh*.2,cw*.56,rh*.6);}};
 }
-function emisDraw(rnd,cols,rows,lit,warm){
-  return (g,w,h)=>{const r=seeded(rnd);g.fillStyle='#000';g.fillRect(0,0,w,h);const cw=w/cols,rh=h/rows;
-    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){if(r()<lit()){g.fillStyle=warm?'#ffcf86':'#9fbcd6';g.fillRect(x*cw+cw*.22,y*rh+rh*.2,cw*.56,rh*.6);}}};
+function emisDraw(cells,cols,rows,warm){
+  return (g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);const cw=w/cols,rh=h/rows;
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){if(cells[y*cols+x]){g.fillStyle=warm?'#ffcf86':'#9fbcd6';g.fillRect(x*cw+cw*.22,y*rh+rh*.2,cw*.56,rh*.6);}}};
 }
 function signDraw(p){
   return (g,w,h)=>{const on=live(p.id),shop=p.k==='shop';
@@ -321,9 +366,10 @@ function building(p,x,z){
   const g=new THREE.Group();g.position.set(x,0,z);city.add(g);
   const rnd=seeded(p.id);let [w,h,d]=SIZE[p.k];h+=Math.floor(rnd()*4)*.3;
   const cols=Math.max(3,Math.round(w*2.2)),rows=Math.max(3,Math.round(h*2));
-  const warm=p.k!=='mt';const lit=()=>live(p.id)?.62:(p.k==='shop'?.25:.07);
-  const map=canvasTex(cols*16,rows*20,winDraw(p.id,cols,rows,lit,warm));map.t.magFilter=THREE.NearestFilter;
-  const em=canvasTex(cols*16,rows*20,emisDraw(p.id,cols,rows,lit,warm));em.t.magFilter=THREE.NearestFilter;
+  const warm=p.k!=='mt';const lit=()=>live(p.id)?.62:(p.k==='shop'?.3:.16);
+  const cells=new Uint8Array(cols*rows);lightUp(cells,p.id,lit());
+  const map=canvasTex(cols*16,rows*20,winDraw(cells,cols,rows,warm));map.t.magFilter=THREE.NearestFilter;
+  const em=canvasTex(cols*16,rows*20,emisDraw(cells,cols,rows,warm));em.t.magFilter=THREE.NearestFilter;
   const sideM=std('#ffffff',{map:map.t,emissive:'#ffffff',emissiveMap:em.t,emissiveIntensity:.9,roughness:.7});
   const roofM=std('#30363c');
   const body=add(g,new THREE.BoxGeometry(w,h,d),[sideM,sideM,roofM,roofM,sideM,sideM],0,h/2,0);
@@ -344,37 +390,129 @@ function building(p,x,z){
   const sign=add(g,new THREE.PlaneGeometry(Math.min(w*.92,2.4),Math.min(w*.92,2.4)*170/512),new THREE.MeshBasicMaterial({map:sg.t}),0,sy,d/2+.04);
   parts.push(sign);
   parts.forEach(m=>{m.userData.id=p.id;picks.push(m);});
-  B[p.id]={x,z,h:h+(p.k==='both'?1.3:0),w,d,acc,redraw:()=>{map.redraw();em.redraw();sg.redraw();}};
+  B[p.id]={x,z,h:h+(p.k==='both'?1.3:0),w,d,acc,redraw:()=>{lightUp(cells,p.id,lit());map.redraw();em.redraw();sg.redraw();},
+    twinkle:()=>{const i=Math.floor(Math.random()*cells.length);cells[i]=Math.random()<lit()?1:0;map.redraw();em.redraw();}};
 }
-DIST.forEach(D=>{
-  const list=P.filter(p=>p.d===D.id),cols=Math.min(D.cols,list.length),rows=Math.ceil(list.length/cols),sx=3.7,sz=3.9;
-  list.forEach((p,i)=>{const c=i%cols,r=Math.floor(i/cols);building(p,D.c[0]+((cols-1)/2-c)*sx,D.c[1]+(r-(rows-1)/2)*sz);});
-  const W=cols*sx+1.4,H=rows*sz+1.2;
-  add(city,new THREE.PlaneGeometry(W,H),std('#1c2227'),D.c[0],.015,D.c[1]).rotation.x=-Math.PI/2;
-  const lb=canvasTex(1024,170,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='rgba(213,219,224,.55)';g.textAlign='center';g.direction='rtl';g.font='700 96px '+FONT;g.fillText(D.n,w/2,120);});
-  const lm=add(city,new THREE.PlaneGeometry(6,1),new THREE.MeshBasicMaterial({map:lb.t,transparent:true,depthWrite:false}),D.c[0],.04,D.c[1]+H/2+.75);lm.rotation.x=-Math.PI/2;
-  D.label=lb;
+// every row is a street; each district is a run of lots on it, named on the road in front
+ROWS.forEach((row,r)=>{
+  let i=0;const z=lotZ(r);
+  row.forEach(did=>{
+    const from=i,list=did==='hq'?[null]:P.filter(p=>p.d===did);
+    list.forEach(p=>{
+      const x=lotX(i++);if(!p)return;
+      add(city,new THREE.PlaneGeometry(LW,LD),walk,x,.015,z).rotation.x=-Math.PI/2;
+      add(city,new THREE.BoxGeometry(LW,.03,.08),edge,x,.03,z+LD/2);
+      tree(x+LW/2-.45,z+LD/2-.45);tree(x-LW/2+.45,z+LD/2-.45);
+      building(p,x,z);
+    });
+    if(did==='hq')return;
+    const D=DIST.find(d=>d.id===did),cx=(lotX(from)+lotX(i-1))/2;
+    const lb=canvasTex(1024,170,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='rgba(213,219,224,.62)';g.textAlign='center';g.direction='rtl';g.font='700 96px '+FONT;g.fillText(D.n,w/2,120);});
+    const lm=add(city,new THREE.PlaneGeometry(5.4,.9),new THREE.MeshBasicMaterial({map:lb.t,transparent:true,depthWrite:false}),cx,.06,z+PZ/2);lm.rotation.x=-Math.PI/2;
+    D.label=lb;
+  });
 });
 // the HQ tower
 {
-  const g=new THREE.Group();city.add(g);
-  const cols=9,rows=24,lit=()=>.48;
-  const map=canvasTex(cols*16,rows*20,winDraw('hq',cols,rows,lit,false)),em=canvasTex(cols*16,rows*20,emisDraw('hq',cols,rows,lit,false));
+  const g=new THREE.Group();g.position.set(HX,0,HZ);city.add(g);
+  const cols=9,rows=24,cells=new Uint8Array(cols*rows);lightUp(cells,'hq',.48);
+  const map=canvasTex(cols*16,rows*20,winDraw(cells,cols,rows,false)),em=canvasTex(cols*16,rows*20,emisDraw(cells,cols,rows,false));
   const glass=std('#ffffff',{map:map.t,emissive:'#ffffff',emissiveMap:em.t,emissiveIntensity:.8,roughness:.35,metalness:.25});
   const roof=std('#30363c');
-  const pod=add(g,new THREE.BoxGeometry(7,.4,7),std('#2f353b'),0,.2,0);
-  const tw=add(g,new THREE.BoxGeometry(4.2,10.4,4.2),[glass,glass,roof,roof,glass,glass],0,5.6,0);
-  const crown=add(g,new THREE.BoxGeometry(4.5,.5,4.5),std('#e8251a',{emissive:'#e8251a',emissiveIntensity:.6}),0,11,0);
+  add(g,new THREE.BoxGeometry(LW+.24,.06,LD+.24),new THREE.MeshBasicMaterial({color:'#e8251a'}),0,.03,0);   // red rim round the HQ lot
+  const pod=add(g,new THREE.BoxGeometry(LW,.4,LD),std('#2f353b'),0,.2,0);
+  add(g,new THREE.BoxGeometry(1.2,.02,LD/2-1.8),std('#7a1e17'),0,.41,(LD/2+1.8)/2);                          // red carpet to the door
+  const tw=add(g,new THREE.BoxGeometry(3.6,10.4,3.6),[glass,glass,roof,roof,glass,glass],0,5.6,0);
+  const crown=add(g,new THREE.BoxGeometry(3.9,.5,3.9),std('#e8251a',{emissive:'#e8251a',emissiveIntensity:.6}),0,11,0);
+  let ti=0;const tick=canvasTex(1024,118,(c,w,h)=>{c.fillStyle='#0b0e11';c.fillRect(0,0,w,h);c.fillStyle='#ffd36b';c.textAlign='center';c.direction='rtl';
+    const tx='فكرة: '+IDEAS.hq[ti%IDEAS.hq.length];let f=56;do{c.font='700 '+f+'px '+FONT;f-=2;}while(c.measureText(tx).width>w-40&&f>20);c.fillText(tx,w/2,h/2+f*.36);});
+  const band=add(g,new THREE.BoxGeometry(3.66,.44,3.66),[1,1,0,0,1,1].map(k=>k?new THREE.MeshBasicMaterial({map:tick.t}):roof),0,10.5,0);
   add(g,new THREE.CylinderGeometry(.05,.07,2.2,8),std('#9aa4ad'),0,12.35,0);
   const beacon=add(g,new THREE.SphereGeometry(.16,12,8),new THREE.MeshBasicMaterial({color:'#ff3b2f'}),0,13.5,0);
-  add(g,new THREE.BoxGeometry(1.9,2,.1),std('#0b0e11',{emissive:'#ffcf86',emissiveIntensity:.35}),0,1.4,2.13);
+  add(g,new THREE.BoxGeometry(1.6,2,.1),std('#0b0e11',{emissive:'#ffcf86',emissiveIntensity:.35}),0,1.4,1.83);
   const pl=canvasTex(768,180,(c,w,h)=>{c.fillStyle='#d5dbe0';c.fillRect(0,0,w,h);c.fillStyle='#e8251a';c.fillRect(0,h-14,w,14);c.fillStyle='#101418';c.textAlign='center';c.direction='rtl';c.font='700 92px '+FONT;c.fillText('المدير التنفيذي',w/2,112);});
-  const plate=add(g,new THREE.PlaneGeometry(3.6,.84),new THREE.MeshBasicMaterial({map:pl.t}),0,3.05,2.13);
+  const plate=add(g,new THREE.PlaneGeometry(3.2,.75),new THREE.MeshBasicMaterial({map:pl.t}),0,3.05,1.83);
   [pod,tw,crown,plate].forEach(m=>{m.userData.id='hq';picks.push(m);});
-  B.hq={x:0,z:0,h:11.3,w:4.2,d:4.2,beacon,redraw:()=>pl.redraw()};
+  B.hq={x:HX,z:HZ,h:11.3,w:3.6,d:3.6,beacon,crown,redraw:()=>{pl.redraw();tick.redraw();},
+    twinkle:()=>{const i=Math.floor(Math.random()*cells.length);cells[i]=Math.random()<.48?1:0;map.redraw();em.redraw();},
+    nextIdea:()=>{ti++;tick.redraw();}};
+  picks.push(band);band.userData.id='hq';
 }
 const selRing=add(city,new THREE.RingGeometry(1,1.18,48),new THREE.MeshBasicMaterial({color:'#e8251a',transparent:true,opacity:.9}),0,.08,0);
 selRing.rotation.x=-Math.PI/2;selRing.visible=false;
+
+// ===== life: street lamps, traffic, people, and ideas rising from the roofs =====
+const glowT=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.clearRect(0,0,w,h);g.fillStyle=r;g.fillRect(0,0,w,h);}).t;
+function glow(x,y,z,sz,color,o){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending}));m.position.set(x,y,z);m.scale.set(sz,sz,1);city.add(m);return m;}
+{ // a lamp at the back corner of every lot
+  const pole=new THREE.CylinderGeometry(.025,.035,1.5,6),bulb=new THREE.SphereGeometry(.07,8,6),poleM=std('#5b636b'),bulbM=new THREE.MeshBasicMaterial({color:'#ffe2b0'});
+  ROWS.forEach((row,r)=>{for(let i=0;i<NC;i++){const x=lotX(i)+LW/2-.2,z=lotZ(r)-LD/2+.2;add(city,pole,poleM,x,.75,z);add(city,bulb,bulbM,x,1.52,z);glow(x,1.52,z,1.4,'#ffcf8a',.75);}});
+}
+const cars=[];
+{ // cars keep to the right; every lane has its own speed, so cars on it never catch each other
+  const body=new THREE.BoxGeometry(.4,.2,.84),cab=new THREE.BoxGeometry(.34,.17,.44),bar=new THREE.BoxGeometry(.3,.05,.02);
+  const cabM=std('#151b21',{roughness:.3,metalness:.5}),headM=new THREE.MeshBasicMaterial({color:'#fff4dc'}),tailM=new THREE.MeshBasicMaterial({color:'#ff3b2f'});
+  const paint=['#d5dbe0','#e8251a','#3f7fbf','#f0b429','#2fa36b','#8a94a0','#eef1f3','#24313d'].map(c=>std(c,{roughness:.4,metalness:.35}));
+  const lane=(ax,az,bx,bz,n,v)=>{const L=Math.hypot(bx-ax,bz-az),dx=(bx-ax)/L,dz=(bz-az)/L,ph=Math.random();
+    for(let k=0;k<n;k++){const g=new THREE.Group();add(g,body,paint[(cars.length*5)%paint.length],0,.16,0);add(g,cab,cabM,0,.34,-.05);add(g,bar,headM,0,.17,.43);add(g,bar,tailM,0,.17,-.43);
+      g.rotation.y=Math.atan2(dx,dz);city.add(g);cars.push({g,ax:ax-dz*.3,az:az+dx*.3,dx,dz,L,v,s:(ph+k/n)*L});}};
+  const ex=3;
+  for(let r=0;r<=NR;r++){const z=lotZ(r)-PZ/2,e=CW/2+ex;lane(-e,z,e,z,2,2.3+Math.random()*.7);lane(e,z,-e,z,2,2.3+Math.random()*.7);}
+  for(let i=0;i<=NC;i++){const x=lotX(i)+PX/2,e=CD/2+ex;if(i%2)lane(x,e,x,-e,1,1.9+Math.random()*.6);else lane(x,-e,x,e,1,1.9+Math.random()*.6);}
+}
+function moveCars(dt){for(const c of cars){c.s=(c.s+c.v*dt)%c.L;const k=Math.max(.001,Math.min(1,c.s/1.2,(c.L-c.s)/1.2));c.g.position.set(c.ax+c.dx*c.s,0,c.az+c.dz*c.s);c.g.scale.setScalar(k);}}
+const walkers=[];
+{ // people strolling along the front of every row, crossing the side streets
+  const torso=new THREE.CylinderGeometry(.085,.1,.42,8),headG=new THREE.SphereGeometry(.08,10,8),skin=std('#d2a77f',{emissive:'#d2a77f',emissiveIntensity:.15});
+  const shirts=['#e8251a','#3f7fbf','#f0b429','#2fa36b','#d5dbe0','#c2410c','#9b6bd6'].map(c=>std(c,{emissive:c,emissiveIntensity:.22}));
+  ROWS.forEach((row,r)=>{
+    const z=lotZ(r)+LD/2-.12,segs=row.includes('hq')?[[HX+PX/2+.3,CW/2-.6],[-CW/2+.6,HX-PX/2-.3]]:[[-CW/2+.6,CW/2-.6]];
+    segs.forEach(([a,b])=>{for(let k=0;k<(segs.length>1?2:3);k++){const g=new THREE.Group();add(g,torso,shirts[walkers.length%shirts.length],0,.21,0);add(g,headG,skin,0,.5,0);city.add(g);
+      walkers.push({g,a,b,z:z-(k%2)*.18,v:.45+Math.random()*.35,s:Math.random()*2,ph:Math.random()*6});}});
+  });
+}
+function moveWalkers(dt,t){for(const w of walkers){w.s+=w.v*dt/(w.b-w.a);const u=w.s%2,f=u<1?u:2-u;w.g.position.set(w.a+(w.b-w.a)*f,Math.abs(Math.sin(t*7+w.ph))*.025,w.z);w.g.rotation.y=u<1?Math.PI/2:-Math.PI/2;}}
+// ideas: people leave their building holding papers, walk to the CEO's door, wait in line, and present one idea each
+const capEl=document.querySelector('.spark'),people=[],line=[];let nextP=.8,pitch=null;
+const pTorso=new THREE.CylinderGeometry(.1,.125,.5,8),pHead=new THREE.SphereGeometry(.095,10,8),paperG=new THREE.BoxGeometry(.3,.38,.015);
+const paperM=new THREE.MeshBasicMaterial({color:'#fbfaf5'}),skinM=std('#d2a77f',{emissive:'#d2a77f',emissiveIntensity:.15});
+const suitM=['#e8eef3','#3f7fbf','#e8251a','#f0b429','#2fa36b','#c2410c','#9b6bd6'].map(c=>std(c,{emissive:c,emissiveIntensity:.22}));
+const onPod=(x,z)=>Math.abs(x-HX)<=LW/2&&Math.abs(z-HZ)<=LD/2;
+const spot=k=>k===0?[HX,HZ+2.2]:[HX+(k%2?1:-1)*(.6+.45*Math.floor((k-1)/2)),HZ+2.68];   // 0 presents on the carpet, the rest queue beside it
+function spawnPresenter(){
+  const ids=P.map(p=>p.id),id=ids[Math.floor(Math.random()*ids.length)],b=B[id];
+  const r=Math.round(b.z/PZ+(NR-1)/2),fz=lotZ(r)+LD/2-.2,sx=b.x>HX+.1?1:(b.x<HX-.1?-1:(Math.random()<.5?1:-1)),ax=HX+sx*(LW/2+.25);
+  const g=new THREE.Group();add(g,pTorso,suitM[Math.floor(Math.random()*suitM.length)],0,.25,0);add(g,pHead,skinM,0,.6,0);
+  const paper=add(g,paperG,paperM,0,.38,.16);paper.rotation.x=-.5;
+  const path=[[b.x,b.z+b.d/2+.25],[b.x,fz],[ax,fz],[ax,HZ+2.55]];g.position.set(path[0][0],0,path[0][1]);city.add(g);
+  people.push({id,idea:IDEAS[id][Math.floor(Math.random()*IDEAS[id].length)],g,paper,path,k:1,v:.95+Math.random()*.4,st:'walk',fade:1,ph:Math.random()*6});
+}
+function movePeople(dt,t){
+  const quiet=!!(st.sel||st.inside||busy||document.hidden);
+  for(let i=people.length-1;i>=0;i--){
+    const p=people[i],g=p.g,[tx,tz]=p.st==='walk'?p.path[p.k]:(p.st==='line'?spot(line.indexOf(p)):[HX,HZ+1.95]);
+    const dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);
+    if(d>.02&&p.st!=='gone'){const k=Math.min(1,p.v*dt/d);g.position.x+=dx*k;g.position.z+=dz*k;g.rotation.y=Math.atan2(dx,dz);
+      g.position.y=(onPod(g.position.x,g.position.z)?.4:0)+Math.abs(Math.sin(t*7+p.ph))*.035;continue;}
+    if(p.st==='walk'){if(++p.k>=p.path.length){p.st='line';line.push(p);}}
+    else if(p.st==='line'){g.rotation.y=Math.PI;g.position.y=onPod(g.position.x,g.position.z)?.4:0;
+      if(line[0]===p&&!pitch){pitch={p,t:0};p.paper.position.set(0,.74,.17);p.paper.rotation.x=-1.15;
+        SHOWN.unshift({id:p.id,text:p.idea});if(SHOWN.length>40)SHOWN.pop();
+        capEl.dataset.id=p.id;capEl.dataset.idea=p.idea;capEl.firstChild.textContent='فكرة من «'+nameOf(p.id)+'»';capEl.lastChild.textContent=p.idea;}}
+    else if(p.st==='in'){p.st='gone';}
+    else if(p.st==='gone'){p.fade-=dt*2.5;g.scale.setScalar(Math.max(.001,p.fade));if(p.fade<=0){city.remove(g);people.splice(i,1);}}
+  }
+  if(pitch){
+    const p=pitch.p;pitch.t+=dt;p.paper.rotation.z=Math.sin(pitch.t*3)*.1;
+    pv.set(p.g.position.x,p.g.position.y+1.9,p.g.position.z).project(C);
+    if(!quiet&&pv.z<1){const W0=stage.clientWidth,H0=stage.clientHeight,W=capEl.offsetWidth||220,H=capEl.offsetHeight||52,x=(pv.x+1)/2*W0,y=(1-pv.y)/2*H0;
+      capEl.style.transform=`translate(${Math.max(8,Math.min(W0-W-8,x-W/2))}px,${Math.max(72,Math.min(H0-H-8,y-H-8))}px)`;capEl.style.opacity=Math.max(0,Math.min(1,pitch.t*3,(6-pitch.t)*3));capEl.hidden=false;}
+    else capEl.hidden=true;
+    if(pitch.t>6){line.shift();p.st='in';pitch=null;capEl.hidden=true;}
+  }else capEl.hidden=true;
+  if((nextP-=dt)<=0){nextP=2.6+Math.random()*2.4;if(people.length<8)spawnPresenter();}
+}
+capEl.addEventListener('click',()=>{if(!pitch)return;st.idea={id:capEl.dataset.id,text:capEl.dataset.idea};select(capEl.dataset.id);});
 
 // ===== inside a building =====
 const room=new THREE.Scene();
@@ -427,8 +565,33 @@ const exitDoor=add(room,new THREE.BoxGeometry(1.5,2.6,.1),std('#4b555e'),6.2,1.3
 const ex=canvasTex(512,170,(g,w,h)=>{g.fillStyle='#0f5132';g.fillRect(0,0,w,h);g.fillStyle='#e9fff3';g.textAlign='center';g.direction='rtl';g.font='700 104px '+FONT;g.fillText('خروج',w/2,124);});
 const exitSign=add(room,new THREE.PlaneGeometry(1.5,.5),new THREE.MeshBasicMaterial({map:ex.t}),6.2,2.95,-5.84);
 const exLight=new THREE.PointLight('#3fbf7f',.8,3.5);exLight.position.set(6.2,2.9,-5.1);room.add(exLight);
+const boardT=canvasTex(640,460,()=>{}),easel=new THREE.Group();easel.position.set(-4.6,0,-3.1);easel.rotation.y=.45;room.add(easel);
+const board=add(easel,new THREE.PlaneGeometry(2.3,1.66),new THREE.MeshBasicMaterial({map:boardT.t}),0,2.05,.04);
+add(easel,new THREE.BoxGeometry(2.44,1.8,.05),std('#d5dbe0'),0,2.05,0);
+[[-.85,.12],[.85,-.12]].forEach(([x,rz])=>{const l=add(easel,new THREE.CylinderGeometry(.035,.035,2.3,8),std('#6b4a33'),x,1.1,-.08);l.rotation.z=rz;});
+add(easel,new THREE.BoxGeometry(2.2,.06,.16),std('#6b4a33'),0,1.2,.05);
+let boardI=0,boardClock=0;
+function wrapText(g,text,x,y,maxW,lh){let ln='';for(const w of text.split(' ')){const tst=ln?ln+' '+w:w;if(g.measureText(tst).width>maxW&&ln){g.fillText(ln,x,y);ln=w;y+=lh;}else ln=tst;}if(ln)g.fillText(ln,x,y);}
+function boardList(id){return id==='hq'?SHOWN.map(x=>({t:x.text,from:nameOf(x.id)})).concat(IDEAS.hq.map(t=>({t}))):(IDEAS[id]||[]).map(t=>({t}));}
+function drawBoard(){
+  const g=boardT.c.getContext('2d'),W=640,H=460,list=boardList(st.inside||'hq'),it=list[boardI%list.length];
+  g.fillStyle='#f7f5ef';g.fillRect(0,0,W,H);g.fillStyle='#e8251a';g.fillRect(0,0,W,14);g.direction='rtl';g.textAlign='right';
+  g.fillStyle='#9a6b00';g.font='700 34px '+FONT;g.fillText(it.from?'فكرة من «'+it.from+'»':'فكرة للإلهام',W-36,72);
+  g.fillStyle='#101418';g.font='700 44px '+FONT;wrapText(g,it.t,W-36,148,W-72,62);
+  g.fillStyle='#8a94a0';g.font='600 24px '+FONT;g.fillText((boardI%list.length+1)+' من '+list.length,W-36,H-30);boardT.t.needsUpdate=true;
+}
+function figure(x,z,ry,suit,raise){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;room.add(g);
+  add(g,new THREE.CylinderGeometry(.17,.19,.8,12),std('#1d2227'),0,.4,0);
+  add(g,new THREE.CylinderGeometry(.26,.3,.95,14),std(suit),0,1.25,0);
+  add(g,new THREE.SphereGeometry(.2,18,12),std('#c9a07a'),0,1.95,0);
+  const pp=add(g,new THREE.BoxGeometry(.32,.42,.02),new THREE.MeshBasicMaterial({color:'#f4f1e8'}),0,raise?1.55:1.3,.32);pp.rotation.x=raise?-1:-.45;
+  return g;
+}
+const presenter=figure(-3.25,-2.35,1.15,'#2d3e50',true),waiting=[figure(2.7,-.1,-2.35,'#3a4147'),figure(3.55,.65,-2.45,'#4b3a2f')];
 function dressRoom(id){
   const hq=id==='hq',p=byId[id],a=hq?new THREE.Color('#e8251a'):hsl(p.hue,.6,.52);
+  boardI=0;boardClock=0;drawBoard();
   lineM.color.copy(a);tieM.color.copy(a);bodyM.color.copy(hq?new THREE.Color('#2d3e50'):hsl(p.hue,.25,.28));
   drawPlate(hq?'المدير التنفيذي':p.n);drawScreen();
   const n=hq?mail().length:mail().filter(m=>m.app===id).length;mlight.intensity=n?1.2:0;
@@ -436,9 +599,17 @@ function dressRoom(id){
 
 // ---------- cameras ----------
 let scene=city;
-const cam={yaw:.22,pitch:.8,dist:40,tx:0,ty:1.5,tz:-1};
+const cam={yaw:.14,pitch:.8,dist:40,tx:0,ty:1.5,tz:-1};
 const rc={yaw:.15,pitch:.32,dist:13};
-function fitDist(){const a=C.aspect||1.4;return Math.max(34,Math.min(60,38/Math.min(1,a/1.25)));}
+// pull back until the whole grid and the HQ's top fit on screen, whatever the window's shape
+const FIT=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>new THREE.Vector3(a*(CW+SW)/2,0,b*(CD+SW)/2)).concat([new THREE.Vector3(HX,13.7,HZ)]),fp=new THREE.Vector3();
+function fitDist(){
+  const keep=Object.assign({},cam);let d=24;
+  Object.assign(cam,{tx:0,ty:1.5,tz:-1,pitch:.8});
+  for(;d<96;d+=1.5){cam.dist=d;place();C.updateMatrixWorld(true);
+    if(FIT.every(v=>{fp.copy(v).project(C);return Math.abs(fp.x)<.95&&fp.y>-.9&&fp.y<.8;}))break;}
+  Object.assign(cam,keep);place();return d;
+}
 function place(){
   if(scene===city){const c=Math.cos(cam.pitch);C.position.set(cam.tx+Math.sin(cam.yaw)*cam.dist*c,cam.ty+Math.sin(cam.pitch)*cam.dist,cam.tz+Math.cos(cam.yaw)*cam.dist*c);C.lookAt(cam.tx,cam.ty,cam.tz);}
   else{C.position.set(Math.sin(rc.yaw)*rc.dist*Math.cos(rc.pitch),2+Math.sin(rc.pitch)*rc.dist,Math.cos(rc.yaw)*rc.dist*Math.cos(rc.pitch)-1);C.lookAt(0,2,-2);}
@@ -480,7 +651,7 @@ function refresh(){Object.values(B).forEach(b=>b.redraw());if(st.inside)dressRoo
 // ---------- pointer ----------
 const ray=new THREE.Raycaster(),v2=new THREE.Vector2(),ptrs=new Map();let drag=null,pinch=0;
 function hitAt(x,y){const r=el.getBoundingClientRect();v2.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(v2,C);
-  return ray.intersectObjects(scene===city?picks:[screen,mailbox,exitDoor,exitSign])[0];}
+  return ray.intersectObjects(scene===city?picks:[screen,mailbox,board,exitDoor,exitSign])[0];}
 el.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});el.setPointerCapture(e.pointerId);
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);drag=null;}else drag={x:e.clientX,y:e.clientY,moved:false};});
 el.addEventListener('pointermove',e=>{
@@ -494,25 +665,32 @@ el.addEventListener('pointermove',e=>{
 });
 el.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;if(drag&&!drag.moved&&!busy)pick(e);drag=null;});
 el.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=0;});
-function zoom(d){if(scene===city){tw=null;cam.dist=Math.max(9,Math.min(64,cam.dist+d));}else rc.dist=Math.max(7,Math.min(18,rc.dist+d*.4));place();}
+function zoom(d){if(scene===city){tw=null;cam.dist=Math.max(9,Math.min(92,cam.dist+d));}else rc.dist=Math.max(7,Math.min(18,rc.dist+d*.4));place();}
 el.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY*.02);},{passive:false});
 el.addEventListener('dblclick',e=>{if(scene!==city||busy)return;const h=hitAt(e.clientX,e.clientY);if(h){select(h.object.userData.id);enter(h.object.userData.id);}});
 function pick(e){
   const h=hitAt(e.clientX,e.clientY);
   if(scene===city){if(h)select(h.object.userData.id);else if(st.sel)select(null);return;}
   if(!h)return;
-  if(h.object===screen){st.tab='dash';side();}else if(h.object===mailbox){st.tab='mail';side();}else exit();
+  if(h.object===screen){st.tab='dash';side();}else if(h.object===mailbox){st.tab='mail';side();}else if(h.object===board){st.tab='ideas';side();}else exit();
 }
 
 // ---------- loop ----------
 function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h);C.aspect=w/Math.max(1,h);C.updateProjectionMatrix();if(!st.sel&&!st.inside&&!tw)cam.dist=fitDist();place();}
 const ro=new ResizeObserver(size);ro.observe(stage);
 const tagEl=$('tag'),pv=new THREE.Vector3();
-let t=0;
+let t=0,last=performance.now(),blink=0,tickT=0;
 function loop(now){
-  t+=.016;
+  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;t+=dt;
+  if(scene===city&&!RM){moveCars(dt);moveWalkers(dt,t);
+    if((blink-=dt)<=0){blink=.18;const ks=Object.keys(B);B[ks[Math.floor(Math.random()*ks.length)]].twinkle();}
+    if((tickT+=dt)>7){tickT=0;B.hq.nextIdea();}
+    B.hq.crown.material.emissiveIntensity=.5+Math.sin(t*2)*.2;}
+  if(scene===city&&!RM)movePeople(dt,t);
   if(tw){const k=Math.min(1,(now-tw.t0)/tw.ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;for(const key in tw.to)cam[key]=tw.from[key]+(tw.to[key]-tw.from[key])*e;place();if(k>=1){const d=tw.done;tw=null;d&&d();}}
-  if(scene===room&&!RM){head.position.y=2.35+Math.sin(t*1.5)*.02;head.rotation.y=Math.sin(t*.4)*.4;}
+  if(scene===room&&!RM){head.position.y=2.35+Math.sin(t*1.5)*.02;head.rotation.y=Math.sin(t*.4)*.4;
+    presenter.rotation.y=1.15+Math.sin(t*.9)*.18;waiting.forEach((w,k)=>{w.position.y=Math.abs(Math.sin(t*1.3+k))*.015;});}
+  if(scene===room&&(boardClock+=dt)>6){boardClock=0;boardI++;drawBoard();}
   if(!RM){B.hq.beacon.visible=Math.sin(t*3)>-.2;selRing.material.opacity=.65+Math.sin(t*4)*.25;}
   if(scene===city&&st.sel&&!busy){
     const b=B[st.sel];pv.set(b.x,b.h+.9,b.z).project(C);
@@ -524,6 +702,7 @@ function loop(now){
   }else if(!tagEl.hidden)tagEl.hidden=true;
   R.render(scene,C);requestAnimationFrame(loop);
 }
+moveCars(0);moveWalkers(0,0);
 place();size();topBar();side();
 if(document.fonts)document.fonts.ready.then(()=>{refresh();ex.redraw();DIST.forEach(D=>D.label.redraw());});
 requestAnimationFrame(loop);
