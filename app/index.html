@@ -46,7 +46,27 @@ canvas{display:block}
 .spark b{font-size:12px;font-weight:600;color:#ffd36b}
 .spark span{font-size:13px;line-height:1.45}
 .ideas{list-style:none;margin:0;padding:0}
-.ideas li{position:relative;margin-bottom:6px;padding:8px 12px;padding-inline-start:28px;background:#171b1f;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.5}
+.ideas li{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding:8px 12px;padding-inline-start:28px;background:#171b1f;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.5}
+.ideas li>span:first-child{flex:1 1 160px}
+.do{flex:none;min-height:36px;padding:0 14px;border-radius:9px;border:1px solid #8a6d22;background:#2a2410;color:#ffd36b;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.do:hover{background:#3a3014}
+.js{flex:none;border-radius:999px;padding:2px 10px;font-size:12px;background:#2e353b;color:var(--mute)}
+.js.w{background:#4a3a12;color:#ffd36b}.js.d{background:#1d3b2c;color:#bdf0d3}.js.q{background:#1d3b4f;color:#cfe8ff}.js.f{background:#5a1712;color:#ffd2cc}
+.job{margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#171b1f}
+.job .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.job .h b{color:var(--ink)}
+.pbar{height:6px;margin:8px 0 4px;border-radius:3px;background:#2e353b;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:3px;background:#ffd36b;transition:width .6s}
+.rep{margin-top:6px;padding:8px 10px;border-radius:10px;background:#101418;font-size:14px;white-space:pre-wrap}
+.ans{width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#101418;color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;resize:vertical}
+#sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#0b0d0fcc}
+#sheet .box{width:min(460px,100%);max-height:calc(100% - 16px);overflow:auto;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 12px 40px #000a}
+#sheet h2{margin-top:0}
+#sheet textarea{width:100%;min-height:110px;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#101418;color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;resize:vertical}
+#sheet textarea:focus-visible{outline:2px solid #ffd36b}
+.go:disabled{opacity:.5;cursor:default}
+.crane{position:absolute;left:0;top:0;z-index:3;max-width:220px;padding:6px 10px;border:1px solid #8a6d22;border-radius:10px;background:#101418e8;font-size:12px;line-height:1.4;pointer-events:none;box-shadow:0 6px 18px #0008}
+.crane b{display:block;color:#ffd36b;font-size:13px}
 .ideas li::before{content:"";position:absolute;inset-inline-start:11px;top:15px;width:8px;height:8px;border-radius:50%;background:#ffd36b;box-shadow:0 0 8px #ffd36b}
 .ideas li.now{border-color:#ffd36b}
 .news{margin-top:4px;color:var(--ink)}
@@ -107,6 +127,13 @@ p{margin:6px 0}
     <div id="fade"></div>
   </div>
   <aside id="side" aria-live="polite"></aside>
+  <div id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <h2 id="shT">نفّذ الفكرة</h2>
+    <p class="lbl" id="shMsg"></p>
+    <label class="lbl" for="shX">الفكرة زي ما هتوصل لكلود، وتقدر تزوّد عليها:</label>
+    <textarea id="shX" rows="4" maxlength="1500"></textarea>
+    <div class="acts"><button class="go" id="shGo" type="button">نفّذ</button><button class="back" id="shNo" type="button">إلغاء</button></div>
+  </div></div>
 </div>
 <script src="three.min.js"></script>
 <script>
@@ -199,7 +226,25 @@ const st={inside:null,sel:null,tab:'dash',idea:null};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const note=()=>demo?'<div class="sample">بيانات مثال بس، عشان تشوف الشكل. مفيش برامج منشورة لسه.</div>':'';
-const nameOf=id=>id==='hq'?'مقر المدير التنفيذي':byId[id].n;
+const nameOf=id=>id==='hq'?'مقر المدير التنفيذي':(byId[id]?byId[id].n:String(id));
+// «نفّذ»: an idea becomes an order that Claude builds into the program (the online office sends it; the PC program opens it there)
+const OFFICE_URL='https://claude.ai/artifact/GxRu5TUHyRfizkAck697nW';
+const JOBS=new Map();let ORD=null,jobsReady=false;
+const JST={queued:['w','في الطابور'],working:['w','بيتبني'],question:['q','كلود سألك'],done:['d','اتنفّذت'],failed:['f','متنفّذتش'],cancelled:['','اتلغت']};
+const jobsFor=id=>[...JOBS.values()].filter(j=>id==null||j.program===id).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+const jobOf=(id,idea)=>jobsFor(id).find(j=>j.idea===idea);
+function jobHTML(j){
+  const s=JST[j.status]||['',String(j.status||'')],p=Math.max(0,Math.min(100,+j.progress||0)),open=j.status==='queued'||j.status==='working';
+  const links=Array.isArray(j.links)?j.links.filter(l=>l&&typeof l.target==='string'&&/^https:\/\//.test(l.target)).slice(0,4):[];
+  return `<div class="job"><div class="h"><span class="js ${s[0]}">${esc(s[1])}${j.status==='working'&&p?' '+Math.round(p)+'%':''}</span><b>${esc(j.programName||nameOf(j.program))}</b></div>
+   <p>${esc(j.text||j.idea||'')}</p>
+   ${open?`<div class="pbar"><i style="width:${j.status==='queued'?5:p}%"></i></div>${j.step?`<div class="lbl">${esc(j.step)}</div>`:''}`:''}
+   ${j.reply?`<div class="rep">${esc(j.reply)}</div>`:''}
+   ${links.length?`<div class="acts">${links.map(l=>`<a class="lnk" href="${esc(l.target)}" target="_blank" rel="noopener">${esc(l.label||'افتح')}</a>`).join('')}</div>`:''}
+   ${j.status==='question'&&ORD?`<label class="lbl" for="ans-${esc(j.id)}">ردّك على كلود:</label><textarea class="ans" id="ans-${esc(j.id)}" rows="2" maxlength="1500"></textarea><div class="acts"><button class="go" type="button" data-act="answer" data-j="${esc(j.id)}">ابعت الرد</button></div>`:''}
+   ${j.status==='queued'&&ORD?`<div class="acts"><button class="back" type="button" data-act="refire" data-j="${esc(j.id)}">ابعته لكلود تاني</button></div>`:''}</div>`;
+}
+const jobsHTML=id=>{const js=jobsFor(id).slice(0,20);return js.length?`<h3>أوامر التنفيذ</h3>${js.map(jobHTML).join('')}`:'';};
 const k4=s=>`<div class="grid">
   <div class="k"><span class="lbl">كل اللي نزّلوا</span><b>${s.users}</b></div>
   <div class="k"><span class="lbl">متوسط الاستخدام</span><b>${s.minutes} د</b></div>
@@ -234,12 +279,13 @@ function overviewHTML(){
   ${listHTML('sel')}${note()}${window.CEO_APP?`<p class="lbl ver">نسخة ${esc(CEO_APP.ui)} · البرنامج بيتحدّث لوحده من GitHub</p>${CEO_APP.news&&CEO_APP.news.notes?`<p class="lbl news">الجديد: ${esc(CEO_APP.news.notes)}</p>`:''}`:''}`;
 }
 const SHOWN=[];   // ideas presented at the CEO's door, newest first
-const ideasUL=id=>`<ul class="ideas">${IDEAS[id].map(x=>`<li${st.idea&&st.idea.id===id&&st.idea.text===x?' class="now"':''}>${esc(x)}</li>`).join('')}</ul>`;
+const ideasUL=id=>`<ul class="ideas">${IDEAS[id].map((x,k)=>{const j=jobOf(id,x),s=j&&JST[j.status],again=!j||j.status==='failed'||j.status==='cancelled';
+  return `<li${st.idea&&st.idea.id===id&&st.idea.text===x?' class="now"':''}><span>${esc(x)}</span>${s&&!again?`<span class="js ${s[0]}">${esc(s[1])}${j.status==='working'&&j.progress?' '+Math.round(j.progress)+'%':''}</span>`:''}${again?`<button class="do" type="button" data-act="do" data-id="${id}" data-i="${k}">نفّذ</button>`:''}</li>`;}).join('')}</ul>`;
 const ideasHTML=id=>IDEAS[id]?`<h3>أفكار للإلهام</h3>${ideasUL(id)}`:'';
 function ideasTabHTML(id){
   const tail='<p class="lbl">دي اقتراحات للإلهام، مش رسايل من مستخدمين.</p>';
-  if(id!=='hq')return ideasUL(id)+tail;
-  return (SHOWN.length?`<h3>اتعرضت على المدير</h3><ul class="ideas">${SHOWN.map(x=>`<li><b>${esc(nameOf(x.id))}:</b> ${esc(x.text)}</li>`).join('')}</ul>`
+  if(id!=='hq')return ideasUL(id)+tail+jobsHTML(id);
+  return jobsHTML(null)+(SHOWN.length?`<h3>اتعرضت على المدير</h3><ul class="ideas">${SHOWN.map(x=>`<li><b>${esc(nameOf(x.id))}:</b> ${esc(x.text)}</li>`).join('')}</ul>`
     :'<div class="empty">الناس اللي ماشية في المدينة بورق بتعرض أفكارها قدام الباب. كل فكرة تتعرض هتتسجل هنا.</div>')+`<h3>أفكار للمقر</h3>${ideasUL('hq')}`+tail;
 }
 function cardHTML(id){
@@ -276,13 +322,70 @@ $('side').addEventListener('click',e=>{
   if(a==='sel')select(id);else if(a==='back')select(null);else if(a==='enter')enter(st.sel);
   else if(a==='exit')exit();else if(a==='tab'){st.tab=b.dataset.t;side();}
   else if(a==='goto')exit(id);
+  else if(a==='do')openDo(id,+b.dataset.i);else if(a==='answer')answer(b.dataset.j);else if(a==='refire')fire(b.dataset.j);
 });
+function openDo(id,k){
+  const idea=IDEAS[id]&&IDEAS[id][k];if(!idea)return;
+  if(!ORD&&window.CEO_APP){   // the PC program can't send orders itself: open the same idea in the office on Claude
+    const a=document.createElement('a');a.href=OFFICE_URL+'#do-'+id+'-'+k;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();
+    ceoToast('فتحتلك مكتب المدير على كلود في المتصفح، دوس «نفّذ» هناك');return;}
+  const sh=$('sheet');sh.dataset.id=id;sh.dataset.idea=idea;$('shT').textContent='نفّذ فكرة في «'+nameOf(id)+'»';$('shX').value=idea;
+  $('shMsg').textContent=ORD?'كلود هيبني الفكرة دي في البرنامج بجد، وهتشوف ونش فوق المبنى ونسبة الشغل لحد ما يخلص.':'الزرار ده بيشتغل لما تفتح المكتب من Claude وانت مسجّل دخول.';
+  $('shGo').disabled=!ORD;sh.hidden=false;setTimeout(()=>{try{$('shX').focus();}catch(e){}},0);
+}
+async function sendOrder(o){
+  if(!ORD)return false;
+  const name=nameOf(o.program),ref=ORD.db.collection('jobs').doc();
+  const d={program:o.program,programName:name,idea:o.idea||'',text:String(o.text||o.idea||'').slice(0,1500),title:('نفّذ في «'+name+'»: '+(o.idea||o.text||'')).slice(0,140),
+    status:'queued',createdAt:new Date().toISOString(),by:'user',replyTo:o.replyTo||null};
+  try{await ref.set(d);}catch(e){ceoToast('الأمر ماتحفظش، جرّب تاني');return false;}
+  fire(ref.id);return true;
+}
+function fire(id){
+  if(!ORD)return;
+  if(!ORD.mcp||!ORD.worker){ceoToast('الأمر اتحفظ، بس الصفحة مش قادرة تشغّل كلود. قولّي في الشات «نفّذ أوامر مكتب المدير»');return;}
+  ORD.mcp.callTool('Claude Code Remote','fire_trigger',{trigger_id:ORD.worker,text:'أمر '+id+' من مكتب المدير التنفيذي'})
+    .then(()=>ceoToast('الأمر وصل لكلود، وهيبدأ يشتغل خلال ثواني'))
+    .catch(e=>{const c=e&&e.code;ceoToast(c==='approval_required'||c==='consent_required'||c==='not_in_manifest'||c==='not_granted'?'لازم توافق إن المكتب يشغّل كلود. الأمر محفوظ، ودوس «ابعته لكلود تاني» من أوامر التنفيذ':'الأمر اتحفظ بس ماوصلش لكلود دلوقتي. دوس «ابعته لكلود تاني» بعد شوية');});
+}
+async function answer(jid){
+  const j=JOBS.get(jid),ta=document.getElementById('ans-'+jid);if(!j||!ta)return;const t=ta.value.trim();if(!t){ta.focus();return;}
+  if(await sendOrder({program:j.program,idea:j.idea,text:t,replyTo:jid}))ta.value='';
+}
+$('shNo').addEventListener('click',()=>{$('sheet').hidden=true;});
+$('shGo').addEventListener('click',async()=>{const sh=$('sheet');$('shGo').disabled=true;const ok=await sendOrder({program:sh.dataset.id,idea:sh.dataset.idea,text:$('shX').value.trim()||sh.dataset.idea});$('shGo').disabled=!ORD;if(ok)sh.hidden=true;});
+function refreshJobs(){
+  if(window.__ceoCranes)window.__ceoCranes();
+  const a=document.activeElement;if(a&&a.tagName==='TEXTAREA'&&$('side').contains(a))return;   // don't wipe an answer being typed
+  if(st.sel||st.inside)side();
+}
+function routeDo(){
+  const m=/^#do-([a-z0-9]+)-([0-9]+)$/.exec(location.hash||'');if(!m||!IDEAS[m[1]])return;
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  if(window.__ceoSelect)window.__ceoSelect(m[1]);else{st.sel=m[1];topBar();side();}
+  openDo(m[1],+m[2]);
+}
+(async()=>{   // orders live in this page's database on Claude; the PC program has none of this and falls back above
+  const C=window.claude;if(!C||typeof C.use!=='function')return;
+  const [db,mcp]=await Promise.all([C.use('db'),C.use('mcp')]);
+  if(!db)return;
+  const o={db,mcp:mcp||null,worker:null};ORD=o;
+  db.doc('config/worker').onSnapshot(s=>{const d=s.exists?s.data():null;o.worker=d&&typeof d.trigger==='string'&&/^trig_[A-Za-z0-9]+$/.test(d.trigger)?d.trigger:null;},()=>{});
+  db.collection('jobs').orderBy('createdAt','desc').limit(100).onSnapshot(snap=>{
+    const prev=new Map(JOBS);JOBS.clear();snap.docs.forEach(d=>JOBS.set(d.id,Object.assign({},d.data(),{id:d.id})));
+    if(jobsReady)for(const j of JOBS.values()){const p=prev.get(j.id);if(p&&p.status!==j.status&&/^(done|question|failed)$/.test(j.status))
+      ceoToast('«'+(j.programName||nameOf(j.program))+'»: '+JST[j.status][1]+(j.reply?' — '+String(j.reply).slice(0,140):''));}
+    jobsReady=true;refreshJobs();},()=>{});
+  routeDo();addEventListener('hashchange',routeDo);
+  if(st.sel||st.inside)side();
+})();
 $('out').addEventListener('click',()=>exit());
 $('tag-in').addEventListener('click',()=>enter(st.sel));
 $('demo').addEventListener('click',()=>{demo=!demo;$('demo').setAttribute('aria-pressed',demo);$('demo').textContent=demo?'ارجع للمدينة الفاضية':'اعرض مثال';refresh();});
 addEventListener('keydown',e=>{
+  if(!$('sheet').hidden){if(e.key==='Escape')$('sheet').hidden=true;return;}
   if(e.key==='Escape'){if(st.inside)exit();else if(st.sel)select(null);}
-  else if(e.key==='Enter'&&st.sel&&!st.inside&&!(e.target.closest&&e.target.closest('button,a')))enter(st.sel);
+  else if(e.key==='Enter'&&st.sel&&!st.inside&&!(e.target.closest&&e.target.closest('button,a,textarea,input')))enter(st.sel);
 });
 
 window.ceoToast=m=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true;},7000);};
@@ -306,8 +409,9 @@ if(!R){
     e.stopImmediatePropagation();e.preventDefault();
   },true);
   addEventListener('keydown',e=>{
+    if(!$('sheet').hidden)return;
     if(e.key==='Escape')go(st.inside||null,null);
-    else if(e.key==='Enter'&&st.sel&&!st.inside&&!(e.target.closest&&e.target.closest('button,a'))){st.tab='dash';go(st.sel,st.sel);}
+    else if(e.key==='Enter'&&st.sel&&!st.inside&&!(e.target.closest&&e.target.closest('button,a,textarea,input'))){st.tab='dash';go(st.sel,st.sel);}
     else return;
     e.stopImmediatePropagation();
   },true);
@@ -457,8 +561,8 @@ const cars=[];
     for(let k=0;k<n;k++){const g=new THREE.Group();add(g,body,paint[(cars.length*5)%paint.length],0,.16,0);add(g,cab,cabM,0,.34,-.05);add(g,bar,headM,0,.17,.43);add(g,bar,tailM,0,.17,-.43);
       g.rotation.y=Math.atan2(dx,dz);city.add(g);cars.push({g,ax:ax-dz*.3,az:az+dx*.3,dx,dz,L,v,s:(ph+k/n)*L});}};
   const ex=3;
-  for(let r=0;r<=NR;r++){const z=lotZ(r)-PZ/2,e=CW/2+ex;lane(-e,z,e,z,2,2.3+Math.random()*.7);lane(e,z,-e,z,2,2.3+Math.random()*.7);}
-  for(let i=0;i<=NC;i++){const x=lotX(i)+PX/2,e=CD/2+ex;if(i%2)lane(x,e,x,-e,1,1.9+Math.random()*.6);else lane(x,-e,x,e,1,1.9+Math.random()*.6);}
+  for(let r=0;r<=NR;r++){const z=lotZ(r)-PZ/2,e=CW/2+ex;if(r%2)lane(-e,z,e,z,1,2.1+Math.random()*.5);else lane(e,z,-e,z,1,2.1+Math.random()*.5);}
+  for(let i=0;i<=NC;i+=2){const x=lotX(i)+PX/2,e=CD/2+ex;if(i%4)lane(x,e,x,-e,1,1.7+Math.random()*.4);else lane(x,-e,x,e,1,1.7+Math.random()*.4);}
 }
 function moveCars(dt){for(const c of cars){c.s=(c.s+c.v*dt)%c.L;const k=Math.max(.001,Math.min(1,c.s/1.2,(c.L-c.s)/1.2));c.g.position.set(c.ax+c.dx*c.s,0,c.az+c.dz*c.s);c.g.scale.setScalar(k);}}
 const walkers=[];
@@ -512,6 +616,32 @@ function movePeople(dt,t){
   }else capEl.hidden=true;
   if((nextP-=dt)<=0){nextP=2.6+Math.random()*2.4;if(people.length<8)spawnPresenter();}
 }
+const cranes=new Map(),craneM=std('#f0b429',{emissive:'#f0b429',emissiveIntensity:.3}),craneD=std('#2b2f33');
+const cMast=new THREE.BoxGeometry(.12,2.4,.12),cJib=new THREE.BoxGeometry(2.6,.1,.12),cCw=new THREE.BoxGeometry(.5,.25,.3),cLine=new THREE.BoxGeometry(.02,1.2,.02),cHook=new THREE.BoxGeometry(.16,.12,.16);
+function makeCrane(b){
+  const g=new THREE.Group();g.position.set(b.x+b.w*.22,b.h,b.z-b.d*.18);add(g,cMast,craneM,0,1.2,0);
+  const top=new THREE.Group();top.position.y=2.4;g.add(top);add(top,cJib,craneM,.7,0,0);add(top,cCw,craneD,-.6,-.05,0);
+  const line=add(top,cLine,craneD,1.6,-.6,0),hook=add(top,cHook,craneM,1.6,-1.25,0);city.add(g);
+  const el=document.createElement('div');el.className='crane';el.hidden=true;el.innerHTML='<b></b><span></span>';stage.append(el);
+  return{g,top,line,hook,el};
+}
+function syncCranes(){
+  const on=new Map();for(const j of jobsFor(null))if((j.status==='queued'||j.status==='working')&&B[j.program]&&!on.has(j.program))on.set(j.program,j);
+  for(const [id,c] of cranes)if(!on.has(id)){city.remove(c.g);c.el.remove();cranes.delete(id);}
+  for(const [id,j] of on){let c=cranes.get(id);if(!c){c=makeCrane(B[id]);cranes.set(id,c);}
+    c.el.firstChild.textContent=(j.status==='queued'?'مستني كلود':'كلود بيبني'+(j.progress?' · '+Math.round(j.progress)+'%':''))+' · '+nameOf(id);c.el.lastChild.textContent=j.step||'';}
+}
+function moveCranes(t){
+  const W0=stage.clientWidth,H0=stage.clientHeight;
+  for(const c of cranes.values()){
+    c.top.rotation.y=Math.sin(t*.4+c.g.position.x)*.8;const k=.8+Math.sin(t*1.3)*.25;c.line.scale.y=k;c.line.position.y=-.6*k;c.hook.position.y=-1.2*k-.05;
+    pv.set(c.g.position.x,c.g.position.y+2.9,c.g.position.z).project(C);
+    if(scene===city&&!st.inside&&pv.z<1){const W=c.el.offsetWidth||170,H=c.el.offsetHeight||42,x=(pv.x+1)/2*W0,y=(1-pv.y)/2*H0;
+      c.el.style.transform=`translate(${Math.max(8,Math.min(W0-W-8,x-W/2))}px,${Math.max(72,Math.min(H0-H-8,y-H-6))}px)`;c.el.hidden=false;}
+    else c.el.hidden=true;
+  }
+}
+window.__ceoCranes=syncCranes;
 capEl.addEventListener('click',()=>{if(!pitch)return;st.idea={id:capEl.dataset.id,text:capEl.dataset.idea};select(capEl.dataset.id);});
 
 // ===== inside a building =====
@@ -620,6 +750,7 @@ let busy=false;
 function fade(v,done){$('fade').style.opacity=v;setTimeout(done,RM?0:240);}
 
 // ---------- actions ----------
+window.__ceoSelect=id=>{if(!st.inside)select(id);};
 function select(id){
   if(busy||st.inside)return;
   st.sel=id;side();
@@ -687,6 +818,7 @@ function loop(now){
     if((tickT+=dt)>7){tickT=0;B.hq.nextIdea();}
     B.hq.crown.material.emissiveIntensity=.5+Math.sin(t*2)*.2;}
   if(scene===city&&!RM)movePeople(dt,t);
+  if(cranes.size)moveCranes(RM?0:t);
   if(tw){const k=Math.min(1,(now-tw.t0)/tw.ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;for(const key in tw.to)cam[key]=tw.from[key]+(tw.to[key]-tw.from[key])*e;place();if(k>=1){const d=tw.done;tw=null;d&&d();}}
   if(scene===room&&!RM){head.position.y=2.35+Math.sin(t*1.5)*.02;head.rotation.y=Math.sin(t*.4)*.4;
     presenter.rotation.y=1.15+Math.sin(t*.9)*.18;waiting.forEach((w,k)=>{w.position.y=Math.abs(Math.sin(t*1.3+k))*.015;});}
