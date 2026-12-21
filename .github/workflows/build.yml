@@ -120,6 +120,16 @@ jobs:
           git push -f origin '${{ github.sha }}:refs/tags/ceo-latest'
           Copy-Item build/latest/latest.json build/shots/latest.json
 
+      - name: Keep this version (every version stays downloadable, newest to oldest)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          $rv = '${{ steps.v.outputs.release_version }}'
+          gh release view "v$rv" *> $null
+          if ($LASTEXITCODE -eq 0) { "v$rv is already kept"; exit 0 }
+          $notes = (python tools/ci.py notes --state build/state.json) -join "`n"
+          gh release create "v$rv" build/solo/CEOOffice.exe shell/Resources/ui.zip --target '${{ github.sha }}' --title "مكتب المدير التنفيذي $rv" --notes "$notes" --latest=false
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Update test on the published release
         if: github.ref == 'refs/heads/main'
         run: |

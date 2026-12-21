@@ -130,7 +130,9 @@ def prepare(a):
     state = {"ui_version": ui_v, "ui_hash": uh, "ui_notes": ui_n, "shell_version": sh_v, "shell_hash": sh, "shell_notes": sh_n, "min_shell": min_shell}
     with open(os.path.join(a.out, "state.json"), "w", encoding="utf-8") as f:
         json.dump(state, f, indent=1)
-    out(ui_version=ui_v, shell_version=sh_v, ui_changed=str(ui_v != p_ui.get("version")).lower(),
+    # one number for the whole program on the download page: the newer of its two parts
+    rel = max([ui_v, sh_v], key=patch)
+    out(ui_version=ui_v, shell_version=sh_v, release_version=rel, ui_changed=str(ui_v != p_ui.get("version")).lower(),
         shell_changed=str(sh_v != p_sh.get("version")).lower())
 
 
@@ -152,6 +154,13 @@ def feed(a):
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
     print(json.dumps(d, ensure_ascii=False, indent=1))
+
+
+def notes(a):
+    with open(a.state, encoding="utf-8") as f:
+        st = json.load(f)
+    ns = [n for n in (st.get("ui_notes"), st.get("shell_notes")) if n]
+    print("\n".join(dict.fromkeys(ns)) or "تحديث")
 
 
 def report(a):
@@ -182,11 +191,13 @@ def main():
     p.add_argument("--state", required=True)
     p.add_argument("--tag", required=True)
     p.add_argument("--out", required=True)
+    p = sp.add_parser("notes")
+    p.add_argument("--state", required=True)
     p = sp.add_parser("report")
     p.add_argument("dir")
     p.add_argument("code")
     a = ap.parse_args()
-    {"prepare": prepare, "feed": feed, "report": report}[a.cmd](a)
+    {"prepare": prepare, "feed": feed, "notes": notes, "report": report}[a.cmd](a)
 
 
 if __name__ == "__main__":
