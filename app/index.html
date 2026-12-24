@@ -109,6 +109,12 @@ p{margin:6px 0}
 .head h2{margin:0}
 .head .back{margin-inline-start:auto}
 @media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:56% 44%}aside{border-inline-start:0;border-top:1px solid var(--line);padding:14px max(4vw,16px)}#top{padding:10px 16px}#hint{display:none}}
+#side .bbin{display:grid;gap:8px;margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#171b1f}
+#side .bbin input{min-height:44px;border-radius:9px;border:1px solid var(--line);background:#0f1215;color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+#side .bbme{margin:0 0 12px}
+#side .lnkb{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:6px 2px;min-height:32px;border-radius:0}
+#side .feats{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#side .feats li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -212,8 +218,55 @@ const IDEAS={
 };
 let demo=false;
 const ZERO={users:0,daily:Array(14).fill(0),minutes:0,trials:0,paid:0};
-const stat=id=>(demo&&DEMO[id])||ZERO;
-const live=id=>!!(demo&&DEMO[id]);
+// ---------- الأرقام الحقيقية: التحميلات من GitHub، والاستخدام من سيرفر برامج بوك ----------
+// التحميلات من صفحة Releases في ريبو barameg-book (عامة). الاستخدام من app_stats على السيرفر، لحساب المدير بس.
+// جوه Claude الصفحة ماتقدرش تكلم مواقع تانية، فالأرقام الحقيقية بتظهر في برنامج المكتب على الكمبيوتر.
+// المفتاح ده المفتاح العام (publishable)، معمول عشان يبقى في الصفحات. مفيش أي باسورد هنا.
+const BBS={url:'https://yygnvofzglitvpitretk.supabase.co',key:'sb_publishable_B8zF68ofXtUTBqumoQ29qg_FoeXlxSJ',repo:'moodymahmoud1995-hub/barameg-book'};
+const REAL={};let bbSess=null,bbErr='',bbDl={},bbAt=0,bbBusy=false;
+try{bbSess=JSON.parse(localStorage.getItem('ceo.bb')||'null')}catch(e){}
+const bbSave=()=>{try{bbSess?localStorage.setItem('ceo.bb',JSON.stringify(bbSess)):localStorage.removeItem('ceo.bb')}catch(e){}};
+async function bbReq(path,body,auth){
+  const h={apikey:BBS.key,'Content-Type':'application/json'};if(auth&&bbSess)h.Authorization='Bearer '+bbSess.access_token;
+  const r=await fetch(BBS.url+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){d=t}
+  if(!r.ok){const e=new Error((d&&(d.msg||d.message||d.error_description))||('HTTP '+r.status));e.status=r.status;throw e}return d;
+}
+async function bbEmail(n){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(n).trim().toLowerCase()));return 'u'+[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)+'@players.barameg.app';}
+function bbKeep(r,name){bbSess={access_token:r.access_token,refresh_token:r.refresh_token,expires_at:r.expires_at||Math.floor(Date.now()/1000)+(r.expires_in||3600),username:name||(bbSess&&bbSess.username)||''};bbSave();}
+async function bbFresh(){
+  if(!bbSess)return false;if(bbSess.expires_at-60>Date.now()/1000)return true;
+  try{bbKeep(await bbReq('/auth/v1/token?grant_type=refresh_token',{refresh_token:bbSess.refresh_token}));return true}
+  catch(e){if(e.status===400||e.status===401){bbSess=null;bbSave();}return false}
+}
+async function bbLogin(name,pass){
+  try{bbKeep(await bbReq('/auth/v1/token?grant_type=password',{email:await bbEmail(name),password:pass}),String(name).trim());}
+  catch(e){bbErr=/invalid/i.test(e.message)?'اليوزر نيم أو الباسورد غلط.':'مقدرناش ندخل دلوقتي، جرّب تاني.';side();return}
+  await loadReal();
+}
+function bbLogout(){bbSess=null;bbSave();for(const k of Object.keys(REAL))if(!REAL[k].dlOnly)delete REAL[k];loadReal();}
+const cairoDay=off=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'}).format(new Date(Date.now()-off*864e5));
+async function loadReal(){
+  if(bbBusy||!window.fetch)return;bbBusy=true;bbErr='';
+  try{
+    try{const r=await fetch('https://api.github.com/repos/'+BBS.repo+'/releases?per_page=100');if(r.ok){bbDl={};for(const x of await r.json()){if(x.draft)continue;const a=String(x.tag_name||'').split('-')[0];for(const f of x.assets||[])bbDl[a]=(bbDl[a]||0)+(f.download_count||0);}}}catch(e){}
+    for(const id of Object.keys(bbDl))if(byId[id]&&!REAL[id])REAL[id]={...ZERO,daily:Array(14).fill(0),users:bbDl[id],downloads:bbDl[id],dlOnly:true};
+    for(const id of Object.keys(REAL))if(REAL[id].dlOnly)REAL[id].users=REAL[id].downloads=bbDl[id]||0;
+    if(bbSess&&await bbFresh()){
+      for(const id of Object.keys(bbDl).filter(x=>byId[x])){
+        try{
+          const s=await bbReq('/rest/v1/rpc/app_stats',{a:id,days:14},true);
+          const byDay=Object.fromEntries((s.daily||[]).map(d=>[d.day,d]));
+          const days=[...Array(14)].map((_,i)=>byDay[cairoDay(13-i)]||null);
+          const ud=days.reduce((a,d)=>a+(d?d.users:0),0),mins=days.reduce((a,d)=>a+(d?+d.minutes:0),0);
+          REAL[id]={users:Math.max(bbDl[id]||0,s.installs||0),daily:days.map(d=>d?d.users:0),minutes:ud?Math.round(mins/ud):0,trials:s.installs||0,
+            paid:Object.values(s.purchases||{}).reduce((a,n)=>a+n,0),downloads:bbDl[id]||0,installs:s.installs||0,platforms:s.platforms||{},versions:s.versions||{},features:s.features||{},accounts:s.accounts||0};
+        }catch(e){bbErr=/not allowed/.test(e.message)?'الحساب ده مش حساب المدير. قول لكلود يخلّيه حساب المدير.':'مقدرناش نجيب أرقام الاستخدام دلوقتي.';break}
+      }
+    }
+  }finally{bbBusy=false;bbAt=Date.now();refresh();}
+}
+const stat=id=>REAL[id]||(demo&&DEMO[id])||ZERO;
+const live=id=>!!REAL[id]||!!(demo&&DEMO[id]);
 const mail=()=>demo?DEMO_MAIL:[];
 function totals(){
   const t={users:0,daily:Array(14).fill(0),minutes:0,trials:0,paid:0};let w=0;
@@ -248,15 +301,35 @@ const jobsHTML=id=>{const js=jobsFor(id).slice(0,20);return js.length?`<h3>أو�
 const k4=s=>`<div class="grid">
   <div class="k"><span class="lbl">كل اللي نزّلوا</span><b>${s.users}</b></div>
   <div class="k"><span class="lbl">متوسط الاستخدام</span><b>${s.minutes} د</b></div>
-  <div class="k"><span class="lbl">في الفترة المجانية</span><b>${s.trials}</b></div>
-  <div class="k"><span class="lbl">فعّلوا ودفعوا</span><b>${s.paid}</b></div></div>`;
+  <div class="k"><span class="lbl">اتثبّت</span><b>${s.trials}</b></div>
+  <div class="k"><span class="lbl">اشتروا بالكوينز</span><b>${s.paid}</b></div></div>`;
+// اللي جاي من السيرفر بالتفصيل: الأجهزة، والنسخ، وكام مرة كل ميزة اتستخدمت
+const FEAT={connect:'اتصال بالكمبيوتر',open:'فتح التطبيق',s2:'الشاشة التانية',qaed:'أوامر القائد',files_up:'ملفات للكمبيوتر',files_down:'ملفات للموبايل',
+  wake_home:'تشغيل من واي فاي البيت',wake_out:'تشغيل من برّه البيت',skin:'تغيير شكل الكائن',up_min:'دقايق شغل البرنامج على الكمبيوتر'};
+const featName=k=>FEAT[k]||(k.startsWith('gate_')?'وصل للحد الببلاش: '+(FEAT[k.slice(5)]||k.slice(5)):k.startsWith('buy_')?'اشترى: '+(FEAT[k.slice(4)]||k.slice(4)):k);
+const PLAT={android:'أندرويد',windows:'ويندوز',web:'متصفح'};
+function realHTML(s){
+  if(!s||!s.features)return '';
+  const plat=Object.entries(s.platforms).map(([k,v])=>(PLAT[k]||k)+' '+v).join(' · ');
+  const vers=Object.entries(s.versions).sort().map(([k,v])=>k+': '+v).join(' · ');
+  const feats=Object.entries(s.features).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>`<li><span>${esc(featName(k))}</span><b>${v}</b></li>`).join('');
+  return `<h3>من السيرفر، آخر 14 يوم</h3><p class="lbl">اتحمّل ${s.downloads} مرة · اتثبّت على ${s.installs} جهاز · الأجهزة: ${esc(plat||'—')} · النسخ: ${esc(vers||'—')} · حسابات برامج بوك: ${s.accounts}</p>
+   ${feats?`<h3>المميزات</h3><ul class="feats">${feats}</ul>`:'<div class="empty">لسه محدش استخدم مميزات.</div>'}`;
+}
+function bbBoxHTML(){
+  if(!window.CEO_APP)return '<p class="lbl bbme">الأرقام الحقيقية (التحميلات ومدد الاستخدام) بتظهر في برنامج المكتب على الكمبيوتر.</p>';
+  if(bbSess)return `<p class="lbl bbme">أرقام حقيقية من برامج بوك · حساب ${esc(bbSess.username)}${bbAt?' · اتحدّثت '+esc(new Date(bbAt).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})):''} · <button class="lnkb" type="button" data-act="bbrefresh">حدّث</button> · <button class="lnkb" type="button" data-act="bbout">اخرج من الحساب</button></p>${bbErr?`<div class="empty">${esc(bbErr)}</div>`:''}`;
+  return `<form class="bbin" data-form="bb"><div class="lbl">عشان تشوف مدد الاستخدام والمستخدمين كل يوم، ادخل بحساب المدير في برامج بوك (نفس حساب الألعاب ووصلة).</div>
+   <input name="u" placeholder="اليوزر نيم" autocomplete="username" dir="auto"><input name="p" type="password" placeholder="الباسورد" autocomplete="current-password" dir="ltr">
+   <button class="go" type="submit">دخول</button>${bbErr?`<div class="empty">${esc(bbErr)}</div>`:''}</form>`;
+}
 function dashHTML(s,hq,shop){
   if(shop)return `<div class="empty">الموقع لسه فاضي. أول برنامج يتنشر عليه هيظهر هنا بعدد اللي نزّلوه.</div>`+note();
   const max=Math.max(1,...s.daily);
-  return `<div class="lbl">المستخدمين النهارده</div><div class="big">${s.daily[13]}</div>
+  return `${bbBoxHTML()}<div class="lbl">المستخدمين النهارده</div><div class="big">${s.daily[13]}</div>
    <div class="bars" aria-label="المستخدمين كل يوم آخر 14 يوم">${s.daily.map(v=>`<i style="height:${v/max*100}%"></i>`).join('')}</div>
    <div class="lbl">آخر 14 يوم</div>${k4(s)}
-   ${s.users?'':`<div class="empty">${hq?'الأرقام هتبدأ تظهر هنا أول ما أول برنامج يتنشر على موقع التحميل.':'البرنامج ده لسه متنشرش. أول ما يتنشر على «برامج بوك» أرقامه هتظهر هنا.'}</div>`}${note()}`;
+   ${s.users?'':`<div class="empty">${hq?'الأرقام هتبدأ تظهر هنا أول ما أول برنامج يتنشر على موقع التحميل.':'البرنامج ده لسه متنشرش. أول ما يتنشر على «برامج بوك» أرقامه هتظهر هنا.'}</div>`}${hq?'':realHTML(s)}${note()}`;
 }
 function mailHTML(ms,hq){
   return (ms.length?ms.map(m=>`<div class="msg"><div class="h"><span class="tag ${TYPES[m.type][0]}">${TYPES[m.type][1]}</span>${hq?`<span>${esc(byId[m.app].n)}</span>`:''}<span class="st-pill">${esc(m.st)}</span></div>
@@ -323,6 +396,12 @@ $('side').addEventListener('click',e=>{
   else if(a==='exit')exit();else if(a==='tab'){st.tab=b.dataset.t;side();}
   else if(a==='goto')exit(id);
   else if(a==='do')openDo(id,+b.dataset.i);else if(a==='answer')answer(b.dataset.j);else if(a==='refire')fire(b.dataset.j);
+  else if(a==='bbout')bbLogout();else if(a==='bbrefresh')loadReal();
+});
+$('side').addEventListener('submit',e=>{
+  const f=e.target.closest('[data-form="bb"]');if(!f)return;e.preventDefault();
+  const u=f.elements.u.value.trim(),p=f.elements.p.value;if(!u||!p)return;
+  f.querySelector('button').disabled=true;bbLogin(u,p);
 });
 function openDo(id,k){
   const idea=IDEAS[id]&&IDEAS[id][k];if(!idea)return;
@@ -668,7 +747,7 @@ function drawScreen(){
   g.fillStyle='#eef1f3';g.font='700 120px '+FONT;g.fillText(String(s.daily[13]),980,190);
   const max=Math.max(1,...s.daily),bw=40;
   s.daily.forEach((v,i)=>{const hh=v/max*200;g.fillStyle=i===13?'#e8251a':'#d5dbe0';g.fillRect(60+i*(bw+8),460-hh-2,bw,hh+2);});
-  g.fillStyle='#9aa4ad';g.font='600 26px '+FONT;g.fillText(`نزّلوا: ${s.users}   ·   دفعوا: ${s.paid}`,980,250);
+  g.fillStyle='#9aa4ad';g.font='600 26px '+FONT;g.fillText(`نزّلوا: ${s.users}   ·   اشتروا: ${s.paid}`,980,250);
   if(!s.users){g.fillStyle='#e8251a';g.fillText(hq?'مستني أول برنامج':'لسه متنشرش',980,300);}
   scr.t.needsUpdate=true;
 }
@@ -836,6 +915,7 @@ function loop(now){
 }
 moveCars(0);moveWalkers(0,0);
 place();size();topBar();side();
+if(window.CEO_APP){loadReal();setInterval(()=>{if(!document.hidden)loadReal()},10*60e3);}
 if(document.fonts)document.fonts.ready.then(()=>{refresh();ex.redraw();DIST.forEach(D=>D.label.redraw());});
 requestAnimationFrame(loop);
 }
