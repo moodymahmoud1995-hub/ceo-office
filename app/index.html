@@ -152,7 +152,7 @@ const DIST=[
   {id:'money',n:'واحة الفلوس'},
   {id:'home',n:'البيت'}
 ];
-// the city plan: 3 rows of 7 equal lots, read from the right. The HQ heads the middle column at the back,
+// the city plan: 3 rows of equal lots (as many lots as the longest row), read from the right. The HQ heads the middle column at the back,
 // so nothing hides behind it, and the low building in front of it leaves its door and the queue in sight.
 const ROWS=[['port','hq','money'],['trade'],['forts','home']];
 const KIND={pc:'برنامج كمبيوتر',android:'تطبيق أندرويد',both:'كمبيوتر وأندرويد',mt:'أداة ميتاتريدر',shop:'موقع التحميل'};
@@ -175,6 +175,7 @@ const P=[
   {id:'mahfazti',n:'محفظتي',k:'android',d:'money',hue:140,s:'استثماراتك بالدولار وقيمتها بالجنيه، واليومية والمصاريف وأهداف التحويش، وتقرير الشهر وتنبيه الدولار بالكوينز (2.1).'},
   {id:'murattabi',n:'مرتبي',k:'android',d:'money',hue:172,s:'حضور وانصراف بالبصمة، ومرتب بالساعة وإجازات وخصومات وسلف.'},
   {id:'gameya',n:'جمعيتنا',k:'android',d:'money',hue:232,s:'الجمعية في موبايلك: مين دفع ومين لسه، ودور مين يقبض، والقرعة، وتذكير قبل الدفع، ومتشفّرة بالكود.'},
+  {id:'daftar',n:'دفتر',k:'android',d:'money',hue:212,s:'دفتر الشُكُك للمحلات: مين عليه كام ودفع إمتى، وتذكير بأدب على واتساب، ومتشفّر بكود تشاركه مع اللي بيساعدك في المحل.'},
   {id:'mohla',n:'مهلة',k:'android',d:'money',hue:262,s:'قبل أي شراية كبيرة تكتبها فيه، وبعد 48 ساعة يسألك: لسه عايزها؟'},
   {id:'sallatna',n:'سلّتنا',k:'android',d:'home',hue:95,s:'عربية تسوق مشتركة بين اتنين، بميزانية شهرية وفاتورة وشات.'},
   {id:'jorea',n:'جرعة',k:'android',d:'home',hue:172,s:'مواعيد الأدوية والفيتامينات: تنبيه لكل صنف لوحده، و«أخدته»، وتحذير الحدود والعلب.'},
@@ -216,6 +217,7 @@ const IDEAS={
   mahfazti:['صورة الإيصال تتحول لمصروف لوحدها','ويدجت على الشاشة: فلوسك النهارده من غير ما تفتح','ميزانية لكل قسم وتنبيه لما تقرّب تخلّصها'],
   murattabi:['كشف المرتب يتبعت واتساب لكل موظف لوحده','تنبيه لو حد اتأخر أكتر من 3 مرات في الشهر','الأوفر تايم يتحسب لوحده'],
   gameya:['تذكير واتساب لكل الأعضاء مرة واحدة بدوسة','جمعية بمبلغ مختلف لكل شهر (زي جمعيات الأعياد)','سجل لكل عضو: دفع في ميعاده كام مرة'],
+  daftar:['كشف حساب شهري يتبعت لكل زبون لوحده على واتساب','حد أقصى للشكك لكل زبون وتنبيه لما يعدّيه','أكتر الأيام اللي الزباين بيدفعوا فيها عشان تعرف تحصّل إمتى'],
   mohla:['يقولك وفّرت كام من الحاجات اللي رجعت فيها','حد شهري للشراء من غير تفكير','تشارك القايمة مع حد يشجّعك تستنى'],
   sallatna:['الحاجات اللي بتخلص كل شهر تتضاف للقايمة لوحدها','مقارنة أسعار بين محلين قريبين منك','إشعار للتاني أول ما تشتري حاجة من القايمة'],
   jorea:['تنبيه لحد في البيت لو الجرعة فاتت ساعة','العلبة تقرّب تخلص: لينك يدوّر عليها في أقرب صيدلية','تقرير الشهر يتبعت للدكتور واتساب بدوسة'],
@@ -521,7 +523,7 @@ city.add(new THREE.HemisphereLight('#cfd8e0','#14171a',.62));
 const sun=new THREE.DirectionalLight('#ffe9d0',.6);sun.position.set(-16,26,18);city.add(sun);
 add(city,new THREE.PlaneGeometry(140,140),std('#14181b'),0,0,0).rotation.x=-Math.PI/2;
 // the grid: equal lots, a street in front of every row and between every two lots
-const NC=7,NR=ROWS.length,PX=5.6,PZ=7.2,SW=1.4,LW=PX-SW,LD=PZ-SW;
+const NC=Math.max(7,...ROWS.map(row=>row.reduce((a,d)=>a+(d==='hq'?1:P.filter(p=>p.d===d).length),0))),NR=ROWS.length,PX=5.6,PZ=7.2,SW=1.4,LW=PX-SW,LD=PZ-SW;
 const lotX=i=>((NC-1)/2-i)*PX;            // i counts from the right, like reading Arabic
 const lotZ=r=>(r-(NR-1)/2)*PZ;
 const CW=NC*PX,CD=NR*PZ;
