@@ -1,0 +1,20 @@
+{
+ "name": "مكتب المدير التنفيذي",
+ "ui": {
+  "version": "1.0.14",
+  "url": "https://github.com/moodymahmoud1995-hub/ceo-office/releases/download/ceo-latest/ui.zip",
+  "sha256": "9e97edb74f5edf956674ac91f79c964e5962b5f175d0bb376551d969a8c097b0",
+  "hash": "e0a2ee219bb1317ff36a96a5b74eda2ac56918810e2b6dd60215d8ecd1135b21",
+  "notes": "مبنى تطبيق برامج بوك في حي البيت جنب موقع التحميل، وأفكار ليه",
+  "minShell": "1.0.0"
+ },
+ "shell": {
+  "version": "1.0.2",
+  "url": "https://github.com/moodymahmoud1995-hub/ceo-office/releases/download/ceo-latest/CEOOffice.exe",
+  "sha256": "20f68f687f69bc4d3f0481948b10609e8dcc26ea05e8842416b689b1e8f57e33",
+  "hash": "51f1022d9c8c0b990255b1326e6435a6394e29a4726c1bbc0a60f76a46fdad41",
+  "notes": "المكتب بقى يقولك الجديد في كل تحديث، وبيدوّر على تحديث كل ساعة"
+ },
+ "built": "2026-12-25T13:43:16Z",
+ "commit": "88249b676979713ef29e2f3d3ed9bdc599392f95"
+}

@@ -1,0 +1,5 @@
+OK ui=1.0.14 shell=1.0.2 error=
+2026-12-25 13:43:14 INFO start 1.0.2 at D:\a\ceo-office\ceo-office\build\solo\CEOOffice.exe (updatetest)
+2026-12-25 13:43:14 INFO page updated to 1.0.14
+2026-12-25 13:43:15 INFO program 1.0.2 is in place for the next start
+2026-12-25 13:43:15 INFO updatetest ui=1.0.14 shell=1.0.2 uiUpdated=True error=
